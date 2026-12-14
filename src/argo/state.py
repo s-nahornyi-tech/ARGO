@@ -22,6 +22,14 @@ class RunEvaluation(TypedDict):
     compared: NotRequired[int]  # questions compared with the baseline
 
 
+class FailureExplanation(TypedDict):
+    """Why one question failed, written by the Judge for the Optimizer."""
+
+    question_id: str
+    missed_article_ids: list[str]  # gold articles not retrieved, computed in code
+    explanation: str
+
+
 class RunFailure(TypedDict):
     """Why the Runner made no comparable run in this cycle."""
 
@@ -49,6 +57,7 @@ class EvaluationState(TypedDict):
     best_run: RunEvaluation | None  # best run so far on the target metric
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
+    failure_explanations: list[FailureExplanation]  # the Judge's, replaced each cycle
     run_failure: RunFailure | None  # set by the Runner when its cycle made no comparable run
     latest_run_cost_usd: float  # what the latest run spent, from its record
     latest_run_latency_s: float  # median latency of the latest run, from its record
@@ -77,6 +86,7 @@ def initial_state(
         best_run=None,
         decision="",
         stop_reason="",
+        failure_explanations=[],
         run_failure=None,
         latest_run_cost_usd=0.0,
         latest_run_latency_s=0.0,

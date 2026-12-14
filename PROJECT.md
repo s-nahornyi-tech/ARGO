@@ -15,7 +15,7 @@ The project succeeds when a reader can see, for a goal given in plain words, whi
 - ARGO drives **WixQA-RAG**, the owner's separate repository, which holds the measurement base: the WixQA corpus of 6,221 articles, the golden set `golden-001` of 200 questions, pipeline configs in `evals/configs/`, recorded runs in `evals/runs/`, judges in `evals/judges/` and the baseline in `evals/baseline.json`.
 - ARGO reads those records and starts runs there; it never edits them.
 - The project is led by its **owner**, who approves issues, limits and every paid run. Agents write the code.
-- Positioning: a portfolio project that shows an agent system with real safeguards, not a toy loop.
+- Purpose: a working agent that improves the WixQA-RAG pipeline. Its verdicts are trusted only as far as its safeguards and records allow.
 
 ## Invariants
 

@@ -233,6 +233,15 @@ def test_refused_proposal_counts_as_a_failed_cycle_and_still_costs(baseline):
     assert update["active_config_path"] == state(baseline)["active_config_path"]
 
 
+def test_prompt_carries_the_reasons_of_earlier_refusals(baseline):
+    refusing, _ = optimizer([proposal(("retrieval.top_k", 20), ("index", "wixqa-002"))])
+    refused = refusing(state(baseline))["proposals"]
+    agent, model = optimizer([proposal(("index", "wixqa-002"))])
+    agent(state(baseline, proposals=refused))
+    prompt = "\n".join(str(m.content) for m in model.prompts[0])
+    assert refused[0]["reason"] in prompt
+
+
 def test_unparseable_reply_is_a_refused_proposal(baseline):
     agent, _ = optimizer([ValueError("not JSON")])
     update = agent(state(baseline))
@@ -300,3 +309,16 @@ def test_a_repeat_inside_a_session_is_refused(baseline):
     final = run_graph(team, baseline, ArgoSettings(cost_cap_usd=10, max_iterations=3))
     assert [p["status"] for p in final["proposals"]] == ["accepted", "refused", "accepted"]
     assert len(final["metrics_history"]) == 2
+
+
+def test_cost_cap_stops_a_loop_of_refused_proposals(baseline):
+    # Each refused call costs 0.03; the cap leaves room for two estimated cycles only.
+    two = proposal(("retrieval.top_k", 20), ("index", "wixqa-002"))
+    team, _ = team_with(baseline, [two] * 10)
+    settings = ArgoSettings(cost_cap_usd=0.07, est_run_cost_usd=0.03, max_iterations=10)
+    final = run_graph(team, baseline, settings)
+    assert final["decision"] == "rejected"
+    assert final["iteration_count"] == 2
+    assert final["total_cost_spent"] <= settings.cost_cap_usd
+    assert final["metrics_history"] == []
+    assert "cost cap" in final["stop_reason"]

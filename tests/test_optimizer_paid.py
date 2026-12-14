@@ -41,3 +41,4 @@ def test_optimizer_one_real_proposal_with_cost_recorded():
     assert 0 < cost < settings.cost_cap_usd
     assert update["iteration_count"] == 1
     assert record["status"] in ("accepted", "refused")
+    assert record["parameter"] != "", "the reply was not read as a one-parameter proposal"

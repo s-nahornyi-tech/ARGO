@@ -43,13 +43,25 @@ Two kinds of experiment are kept apart:
 
 Taken over from WixQA-RAG and adapted; `.github/scripts/check_pr.py` holds the exact rules and the workflow `pr-convention` checks them.
 
-- Changes reach `main` through pull requests, squash-merged by the owner.
+- Changes reach `main` through pull requests, squash-merged; who may merge is under "Merging".
 - Title: Conventional Commits, `type(scope): summary`, type one of `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `chore`, `exp`.
 - Branch: `<type>/<short-name>`, with the type of the title.
 - Description: a short note in the shape of `.claude/skills/pr-description/SKILL.md`, ending with the closing lines `Experiment:`, `Closes #<n>`, `Run:`, `Compared-With:` that the type needs: `exp` needs `Experiment:` with its document, a run id and the run it is compared with; `feat` and `fix` need `Run:` (`none` when no decision of the agents can change); the other types need none. `Closes #<n>` names the issue the pull request completes.
 - A run id names an ARGO session: start time in UTC, a hyphen and a name, for example `20261219T101500Z-multi-article`, the form of WixQA-RAG's run ids. Its record is the session's LangSmith trace and the WixQA-RAG runs it made.
 - Not taken over from WixQA-RAG: the `Spec:` and `Judge-Run:` lines and spec branches (ARGO has no specs, and a judging is part of a session), and the rule that a change to `uv.lock` needs a run (ARGO's lock pins the orchestrator; WixQA-RAG's lock pins the pipeline).
 - No commit message or description carries a link to a private agent session.
+
+## Merging
+
+Owner's decision of 2026-12-14: Claude may squash-merge a pull request when all of these hold:
+
+- it completes an issue the owner opened or accepted, and names it on a line `Closes #<n>`;
+- the checks `lint, format, tests` and `pr-convention` passed on its head commit, and it has no merge conflict;
+- the code review agent found no blocking finding on that head commit, and the review is posted on the pull request.
+
+The owner still merges a pull request that changes a decision or a limit in `PROJECT.md`, a workflow that receives a secret, or the rules in `.claude/agents/`, and any pull request the owner marks as theirs to merge. A paid run still needs the owner's yes for each run; permission to merge is not permission to spend.
+
+The title of the squash commit is the pull request's title, and its body is the description from its first paragraph to the closing lines.
 
 ## CI
 
@@ -59,7 +71,7 @@ Taken over from WixQA-RAG and adapted; `.github/scripts/check_pr.py` holds the e
 
 ## Roles and cycle
 
-- **Owner** approves issues, limits and paid runs, and merges.
+- **Owner** approves issues, limits and paid runs, and merges what "Merging" leaves to the owner.
 - **Plan agent** writes the issue and, for an ARGO experiment, its document.
 - **Testing agent** writes the tests first; they are red.
 - **Coding agent** writes the implementation until the tests are green.

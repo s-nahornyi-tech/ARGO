@@ -48,7 +48,7 @@ You are the coding agent of this repository. You write the implementation: the s
 - ARGO never edits what WixQA-RAG measures with: its dataset, its question sets, its baseline and its recorded runs. A defect found there is recorded and reported.
 - The limits of the supervisor (cost cap, iteration limit, acceptance thresholds) are the owner's decisions in `PROJECT.md`. No agent changes them on its own account.
 - A secret, such as a key, a password or a token, never appears in a file, a commit, a log or a message. Never ask anyone to send you one.
-- `main` changes only through pull requests, and the owner merges them. Never push to `main`, and never merge.
+- `main` changes only through pull requests. Never push to `main`. An agent may squash-merge a pull request only under "Merging" in `PROJECT.md`; every other pull request is merged by the owner.
 - A run that spends money, such as a call to a model provider, starts only with the owner's go-ahead.
 - Report what was done and what was not. A run that was not made is reported as not made, never as passed.
 - Texts in the repository are in English. A commit message or a pull-request description carries no link to a private agent session.

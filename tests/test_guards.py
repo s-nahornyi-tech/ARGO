@@ -96,3 +96,9 @@ def test_assess_rejects_slow_run():
 def test_assess_missing_target_metric():
     ok, reasons = assess(run(other=1.0), REF, "multi_article_gold_found", S)
     assert not ok and "missing" in reasons[0]
+
+
+def test_default_models_are_the_owners_choice():
+    settings = ArgoSettings()
+    assert settings.optimizer_model == "gpt-6.1-terra"
+    assert settings.judge_model == "gpt-6-luna"

@@ -36,7 +36,7 @@ happens next.
 
 | Agent | Responsibility | Tools (planned) |
 |---|---|---|
-| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code. |
+| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code, no model. |
 | **Experiment Runner** | Writes a config to `evals/configs/`, runs `python -m wixqa_rag run ...` on `golden-001`, stores output in `evals/runs/`, records cost and latency. | Project CLI, JSON config editing. |
 | **RAG Judge & Metric Evaluator** | Runs the calibrated judge from `evals/judges/`, compares against the `baseline` tag, breaks results down by single- vs multi-article, tracks "No answer" and hallucination, and samples questions the baseline passed but the new run failed. | Judge CLI, baseline file. |
 | **Prompt & Arch Optimizer** | Reflects on the failing questions and proposes the next change: generator prompt, chunking, RRF weights, `k`, reranking, or a patch to `src/`. | LLM reflection. |

@@ -22,6 +22,9 @@ class ArgoSettings:
     judge_model: OpenAI model the Judge uses only to explain why questions failed;
         scoring answers is done by WixQA-RAG's own calibrated judges.
     The Supervisor and the Runner use no model.
+    wixqa_run_budget_usd: WixQA-RAG's budget of one run, the most a run can spend (the value of
+        its ``run make`` when no budget is given). The Runner starts a run only when the rest of
+        the cap covers it. WixQA-RAG's figure, not one of ARGO's limits.
     """
 
     cost_cap_usd: float = 1.50
@@ -33,6 +36,7 @@ class ArgoSettings:
     guarded_metrics: tuple[str, ...] = ("single_article_gold_found",)
     optimizer_model: str = "gpt-6.1-terra"
     judge_model: str = "gpt-6-luna"
+    wixqa_run_budget_usd: float = 1.00
 
     def __post_init__(self) -> None:
         if self.cost_cap_usd <= 0:

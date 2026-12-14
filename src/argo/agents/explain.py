@@ -151,9 +151,10 @@ class FailureExplainer:
 class ExplainingJudge:
     """A Judge that, after scoring, explains the failed questions for the Optimizer.
 
-    It wraps a scoring Judge (the stub today, the records reader of issue #6 later). For the
-    baseline analysis it explains the baseline's failure sample; for a candidate run, the
-    questions the candidate lost against the baseline.
+    It wraps a scoring Judge (the stub, or the records Judge of issue #6). For the baseline
+    analysis it explains the baseline's failure sample; for a candidate run, the questions the
+    candidate lost against the baseline. When the scoring Judge stops the session, nothing is
+    explained and nothing is spent.
     """
 
     def __init__(self, judge: Agent, explainer: FailureExplainer, source: FailureSource):
@@ -163,13 +164,16 @@ class ExplainingJudge:
 
     def __call__(self, state: EvaluationState) -> dict[str, Any]:
         update = dict(self.judge(state))
+        if update.get("stop_reason"):
+            return update
         history = update.get("metrics_history") or []
         if history:
             run = dict(history[-1])
             run_id, failed = run["run_id"], list(run["failed_question_ids"])
         else:
             run = None
-            run_id = str(state["current_baseline"].get("run_id", ""))
+            baseline = update.get("current_baseline") or state["current_baseline"]
+            run_id = str(baseline.get("run_id", ""))
             failed = list(update.get("failure_sample", state["failure_sample"]))
 
         wanted = failed[: self.explainer.max_questions]

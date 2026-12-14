@@ -128,6 +128,16 @@ class FailureExplainer:
         self.max_questions = max_questions
         self.max_output_tokens = max_output_tokens
 
+    @classmethod
+    def from_settings(cls, model: BaseChatModel, settings: ArgoSettings) -> FailureExplainer:
+        """An explainer whose worst-cost bound uses the same output limit as the real model."""
+        return cls(
+            model,
+            settings.judge_model,
+            settings.judge_explain_max_questions,
+            settings.judge_explain_max_output_tokens,
+        )
+
     def explain(
         self, failures: Sequence[FailedQuestion], budget_usd: float | None = None
     ) -> ExplainResult:
@@ -186,12 +196,12 @@ class ExplainingJudge:
         judge: Agent,
         explainer: FailureExplainer,
         source: FailureSource,
-        settings: ArgoSettings | None = None,
+        settings: ArgoSettings,
     ):
         self.judge = judge
         self.explainer = explainer
         self.source = source
-        self.settings = settings or ArgoSettings()
+        self.settings = settings  # the session's: its cap and reserve bound the explanations
 
     def __call__(self, state: EvaluationState) -> dict[str, Any]:
         update = dict(self.judge(state))
@@ -213,6 +223,7 @@ class ExplainingJudge:
         left = self.settings.cost_cap_usd - spent_before
         budget = max(0.0, min(self.settings.judge_explain_reserve_usd, left))
         error = ""
+        stopped_by = "the reserve" if budget < left else "the cost cap"
         try:
             result = self.explainer.explain(failures, budget_usd=budget)
         except ExplainError as exc:
@@ -238,8 +249,8 @@ class ExplainingJudge:
             note += f"; a call failed ({error}), its cost is unknown and not counted"
         elif result.skipped_question_ids:
             note += (
-                f"; {len(result.skipped_question_ids)} over the question limit or the "
-                "explanation reserve not explained"
+                f"; {len(result.skipped_question_ids)} not explained "
+                f"(question limit, or {stopped_by})"
             )
         update["messages"] = [
             *update.get("messages", []),

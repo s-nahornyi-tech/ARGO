@@ -214,7 +214,7 @@ def judge_with(replies, max_questions=5, inner=None):
     source = RecordingSource()
     model = scripted(replies)
     judge = ExplainingJudge(
-        inner or StubJudge(), FailureExplainer(model, MODEL, max_questions), source
+        inner or StubJudge(), FailureExplainer(model, MODEL, max_questions), source, ArgoSettings()
     )
     return judge, source, model
 

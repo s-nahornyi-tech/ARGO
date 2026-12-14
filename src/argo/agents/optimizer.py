@@ -10,7 +10,6 @@ A refused proposal is counted as a failed cycle and is never run.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -20,6 +19,7 @@ from pydantic import BaseModel, Field
 from argo.costs import call_cost_usd
 from argo.settings import ArgoSettings
 from argo.state import EvaluationState, ProposalRecord
+from argo.wixqa.config import run_name
 
 # The fields of a WixQA-RAG pipeline config that a candidate may change, with the values
 # WixQA-RAG accepts for them today (src/wixqa_rag/pipelineconfig.py, the recipes under
@@ -106,11 +106,6 @@ def refusal_reason(
         if t["parameter"] == change.parameter and _key(t["value"]) == _key(change.value):
             return f"{change.parameter} = {_key(change.value)} was already tried in this session"
     return None
-
-
-def candidate_name(parameter: str, value: Any) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", f"{parameter}-{value}".lower()).strip("-")
-    return f"exp-{slug}"
 
 
 SYSTEM_PROMPT = """\
@@ -216,9 +211,8 @@ class Optimizer:
             return update | self._refused(state, iteration, parameter, value, reason, cost)
 
         assert change is not None
-        name = candidate_name(change.parameter, change.value)
-        candidate = {
-            "name": name,
+        name = run_name(change.parameter, change.value)
+        candidate = {  # the shape the Runner reads (argo.wixqa.config.parse_candidate)
             "parameter": change.parameter,
             "value": change.value,
             "hypothesis": proposal.hypothesis,

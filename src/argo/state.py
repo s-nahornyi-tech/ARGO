@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
@@ -18,6 +18,8 @@ class RunEvaluation(TypedDict):
     metrics: dict[str, float]  # e.g. multi_article_gold_found, latency_p50_s
     cost_usd: float
     failed_question_ids: list[str]  # baseline passed, this run failed
+    gained_question_ids: NotRequired[list[str]]  # baseline failed, this run passed
+    compared: NotRequired[int]  # questions compared with the baseline
 
 
 class FailureExplanation(TypedDict):
@@ -26,6 +28,13 @@ class FailureExplanation(TypedDict):
     question_id: str
     missed_article_ids: list[str]  # gold articles not retrieved, computed in code
     explanation: str
+
+
+class RunFailure(TypedDict):
+    """Why the Runner made no comparable run in this cycle."""
+
+    reason: str
+    ends_session: bool  # True: the supervisor stops (no budget, no yes); False: the cycle ends
 
 
 class ProposalRecord(TypedDict):
@@ -58,6 +67,9 @@ class EvaluationState(TypedDict):
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
     failure_explanations: list[FailureExplanation]  # the Judge's, replaced each cycle
+    run_failure: RunFailure | None  # set by the Runner when its cycle made no comparable run
+    latest_run_cost_usd: float  # what the latest run spent, from its record
+    latest_run_latency_s: float  # median latency of the latest run, from its record
     proposals: Annotated[list[ProposalRecord], operator.add]  # every proposal of the session
 
 
@@ -85,5 +97,8 @@ def initial_state(
         decision="",
         stop_reason="",
         failure_explanations=[],
+        run_failure=None,
+        latest_run_cost_usd=0.0,
+        latest_run_latency_s=0.0,
         proposals=[],
     )

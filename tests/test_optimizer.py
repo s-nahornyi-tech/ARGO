@@ -21,6 +21,7 @@ from argo.costs import call_cost_usd
 from argo.graph import build_graph, recursion_limit
 from argo.settings import ArgoSettings
 from argo.state import initial_state
+from argo.wixqa.config import parse_candidate, run_name
 
 TARGET = "multi_article_gold_found"
 MODEL = "gpt-6.1-terra"
@@ -195,7 +196,8 @@ def test_valid_proposal_becomes_the_candidate(baseline):
     assert cand["parameter"] == "retrieval.top_k"
     assert cand["value"] == 20
     assert cand["hypothesis"] and cand["expected_effect"]
-    assert update["active_config_path"] == f"evals/configs/{cand['name']}.json"
+    assert parse_candidate(cand) == ("retrieval.top_k", 20)  # what the Runner reads
+    assert update["active_config_path"] == f"evals/configs/{run_name('retrieval.top_k', 20)}.json"
     assert update["iteration_count"] == 1
     assert update["last_node"] == "optimizer"
     assert update["proposals"] == [

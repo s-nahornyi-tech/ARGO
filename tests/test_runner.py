@@ -3,11 +3,13 @@
 import json
 
 import pytest
-from wixqa_fakes import BASELINE_RUN, FakeApprover, FakeWixQA, recorded_run
 
 from argo.agents.runner import WixQARunner
 from argo.settings import ArgoSettings
 from argo.state import initial_state
+from argo.wixqa.github import WorkflowResult
+
+from wixqa_fakes import BASELINE_RUN, FakeApprover, FakeWixQA, recorded_run
 
 NAME = "argo-retrieval-top-k-20"
 LABEL = f"run:{NAME}"
@@ -203,3 +205,17 @@ def test_run_one_prints_the_run_and_spends_nothing_without_a_yes(capsys):
 
     assert main(args, repo=repo, approver=FakeApprover(answer=True)) == 0
     assert f"run {RUN_ID}: cost $0.0700, median latency 1.80s" in capsys.readouterr().out
+
+
+def test_a_run_still_going_when_the_wait_ends_stops_the_session():
+    class Slow(FakeWixQA):
+        def wait_for_run(self, pull, head_sha, label):
+            self.events.append(f"wait {label}")
+            return WorkflowResult(conclusion="timed_out", url="https://example.test/slow")
+
+    runner, _, _ = make(Slow())
+    update = runner(state_with(TOP_K_20, spent=0.10))
+
+    assert update["run_failure"]["ends_session"] is True
+    assert "still" in update["run_failure"]["reason"]
+    assert update["total_cost_spent"] == pytest.approx(1.10)

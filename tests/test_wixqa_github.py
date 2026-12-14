@@ -4,6 +4,7 @@ import base64
 import json
 
 import pytest
+
 from argo.wixqa.github import GitHubError, GitHubWixQA
 
 REPO = "s-nahornyi-tech/WixQA-RAG"
@@ -152,3 +153,9 @@ def test_every_body_is_json_serialisable():
     gh, t = client({("POST", f"repos/{REPO}/issues/1/labels"): [(200, [])]})
     gh.add_label(1, "run:x")
     json.dumps(t.calls)
+
+
+def test_the_wait_outlasts_wixqa_rags_run_job():
+    # WixQA-RAG's job "make a run" may take up to 240 minutes
+    gh = GitHubWixQA(REPO, token="t", request=Transport({}))
+    assert gh.timeout_s > 240 * 60

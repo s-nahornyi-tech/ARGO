@@ -3,7 +3,9 @@
 import json
 
 import pytest
+
 from argo.wixqa.records import RecordError, current_baseline, read_outcome
+
 from wixqa_fakes import BASELINE_RUN, DATA, recorded_run
 
 RUN_DIR = DATA / "evals" / "runs" / BASELINE_RUN

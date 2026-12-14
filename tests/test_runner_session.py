@@ -3,13 +3,13 @@
 import io
 
 import pytest
-from argo.wixqa.approval import ConsoleApprover, RunRequest
 
 from argo.agents import StubJudge, StubOptimizer, Team
 from argo.graph import build_graph, recursion_limit
 from argo.guards import can_afford_wixqa_run
 from argo.settings import ArgoSettings
 from argo.state import initial_state
+from argo.wixqa.approval import ConsoleApprover, RunRequest
 
 TARGET = "multi_article_gold_found"
 

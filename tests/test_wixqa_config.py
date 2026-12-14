@@ -4,6 +4,7 @@ import copy
 import json
 
 import pytest
+
 from argo.wixqa.config import (
     CandidateError,
     apply_change,
@@ -12,6 +13,7 @@ from argo.wixqa.config import (
     parse_candidate,
     run_name,
 )
+
 from wixqa_fakes import DATA
 
 

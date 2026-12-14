@@ -1,0 +1,150 @@
+# ARGO: Autonomous RAG Graph Optimizer
+
+ARGO is a team of agents, coordinated by a LangGraph supervisor, that turns RAG
+evaluation from "run a script, read a table, guess the next change" into a
+closed loop: analyse failures, propose a change, run it, judge it, and either
+adopt it or try again, within a hard budget.
+
+It is built to drive the WixQA-RAG
+pipeline, which already has the measurement base: a 6,221-article corpus, the
+200-question `golden-001` set, configs in `evals/configs/`, runs in
+`evals/runs/`, LLM judges in `evals/judges/` and a tagged baseline in
+`evals/baseline.json`.
+
+> **Status:** scaffold. The graph, shared state, routing and safeguards are
+> real and tested. The three worker agents are deterministic stubs; wiring them
+> to WixQA-RAG and an LLM is the next step (see [Roadmap](#roadmap)).
+
+## Architecture
+
+```
+                     ┌──────────────────────────┐
+                     │    LangGraph Supervisor  │
+                     │   (orchestrator, router) │
+                     └─────────────┬────────────┘
+                                   │
+         ┌─────────────────────────┼─────────────────────────┐
+         ▼                         ▼                         ▼
+┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
+│  Experiment      │     │  RAG Judge &     │     │  Prompt & Arch   │
+│  Runner Agent    │     │  Metric Agent    │     │  Optimizer Agent │
+└──────────────────┘     └──────────────────┘     └──────────────────┘
+```
+
+Every worker returns to the supervisor, and only the supervisor decides what
+happens next.
+
+| Agent | Responsibility | Tools (planned) |
+|---|---|---|
+| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code. |
+| **Experiment Runner** | Writes a config to `evals/configs/`, runs `python -m wixqa_rag run ...` on `golden-001`, stores output in `evals/runs/`, records cost and latency. | Project CLI, JSON config editing. |
+| **RAG Judge & Metric Evaluator** | Runs the calibrated judge from `evals/judges/`, compares against the `baseline` tag, breaks results down by single- vs multi-article, tracks "No answer" and hallucination, and samples questions the baseline passed but the new run failed. | Judge CLI, baseline file. |
+| **Prompt & Arch Optimizer** | Reflects on the failing questions and proposes the next change: generator prompt, chunking, RRF weights, `k`, reranking, or a patch to `src/`. | LLM reflection. |
+
+The supervisor's routing is intentionally not an LLM call. Agents may be as
+creative as they like, but the decision to spend more money or stop is plain
+code that is unit-tested.
+
+## Workflow
+
+Example goal: *"Improve multi-article questions; accuracy there is only 39%.
+Keep latency under 2.5 s."*
+
+1. **Supervisor → Judge.** Read the `Baseline (10 passages)` metrics and
+   sample the multi-article questions that fail.
+2. **Supervisor → Optimizer.** Study the failures and propose a change, for
+   example retrieve 20 passages then rerank, or change the passage prefix.
+3. **Supervisor → Runner.** Write `exp-k20-rerank.json`, run it on
+   `golden-001`, report cost and latency.
+4. **Supervisor → Judge.** Score the run, compute Δ vs baseline, and check
+   that single-article questions did not regress.
+5. **Supervisor decides.**
+   - Target metric up, guarded metrics flat, latency within limit → **adopted**.
+   - Otherwise → back to the Optimizer with the failures, until a limit is hit,
+     then **rejected** with the best run found so far.
+
+## Shared state
+
+`src/argo/state.py` defines the `EvaluationState` that flows through the graph:
+
+```python
+class EvaluationState(TypedDict):
+    messages: Annotated[list[BaseMessage], operator.add]
+    target_metric: str                 # e.g. "multi_article_gold_found"
+    current_baseline: dict             # contents of evals/baseline.json
+    active_config_path: str            # config under test
+    latest_run_id: str                 # run id under evals/runs/
+    metrics_history: Annotated[list[RunEvaluation], operator.add]
+    total_cost_spent: float            # cumulative $
+    iteration_count: int               # completed optimize -> run -> judge cycles
+    next_node: str                     # runner | judge | optimizer | FINISH
+    # added so routing and stopping are explicit
+    hypothesis: str
+    candidate: dict | None             # optimizer's proposed change
+    last_node: str                     # which agent just ran
+    failure_sample: list[str]          # question ids for the optimizer
+    best_run: RunEvaluation | None
+    decision: str                      # adopted | rejected
+    stop_reason: str
+```
+
+## Safeguards
+
+Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
+`src/argo/guards.py`:
+
+- **Cost cap.** Default $1.50 for a whole session. The supervisor checks spend
+  before every dispatch, and will not start a new cycle if the estimated cost of
+  that cycle would cross the cap. When it stops, it reports the best run found.
+- **Loop control.** At most 3 optimize → run → judge cycles by default. A
+  LangGraph `recursion_limit` derived from that number is a second line of
+  defence.
+- **Acceptance rule.** A run is adopted only if the target metric gains at
+  least `min_improvement`, no guarded metric (by default
+  `single_article_gold_found`) drops more than `max_regression`, and latency
+  stays within `max_latency_s`.
+- **Traceability.** Set the LangSmith variables in `.env` (see `.env.example`)
+  and every graph run is traced as `argo-optimization`. A trace showing the
+  supervisor reject one hypothesis and adopt the next will be linked here.
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+
+# end-to-end dry run with stub agents and an example baseline
+argo "Improve multi-article recall without exceeding 2.5s latency"
+```
+
+The CLI exits with 0 when a config is adopted and 1 when the loop stops
+without one.
+
+## Layout
+
+```
+src/argo/
+  state.py          EvaluationState and initial_state()
+  settings.py       ArgoSettings: cost cap, iteration limit, acceptance thresholds
+  guards.py         pure functions for budget, loop and acceptance checks
+  supervisor.py     routing and stop decisions
+  graph.py          LangGraph wiring and recursion limit
+  agents/
+    base.py         Agent protocol and Team
+    stubs.py        deterministic Runner, Judge and Optimizer stand-ins
+  cli.py            `argo` command
+examples/
+  baseline.example.json   illustrative baseline, not real WixQA-RAG numbers
+tests/
+  test_guards.py    cost cap, iteration limit, acceptance rule
+  test_graph.py     end-to-end routing with scripted judge results
+```
+
+## Roadmap
+
+- [ ] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
+- [ ] Experiment Runner: write configs and call the WixQA-RAG CLI via subprocess, parse cost and latency.
+- [ ] Judge: call `evals/judges/`, compute per-category Δ vs baseline, sample regressions.
+- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output.
+- [ ] LangSmith trace link and graph screenshot in this README.

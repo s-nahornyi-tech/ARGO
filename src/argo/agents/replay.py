@@ -27,7 +27,5 @@ class RecordedRunner:
         return {
             "latest_run_id": run_id,
             "last_node": "runner",
-            "messages": [
-                AIMessage(content=f"Replayed the recorded run {run_id}.", name="runner")
-            ],
+            "messages": [AIMessage(content=f"Replayed the recorded run {run_id}.", name="runner")],
         }

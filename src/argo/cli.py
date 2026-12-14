@@ -12,7 +12,8 @@ from argo.agents import Team, stub_team
 from argo.agents.judge import RecordsJudge
 from argo.agents.replay import RecordedRunner
 from argo.agents.stubs import StubOptimizer
-from argo.graph import build_graph, recursion_limit
+from argo.graph import build_graph
+from argo.session import run_session, session_id
 from argo.settings import ArgoSettings
 from argo.state import initial_state
 
@@ -37,6 +38,10 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         metavar="RUN_ID",
         help="judge this recorded WixQA-RAG run instead of starting one (repeatable)",
+    )
+    p.add_argument(
+        "--name",
+        help="short name of the session id (default: the target metric)",
     )
     args = p.parse_args(argv)
 
@@ -65,14 +70,11 @@ def main(argv: list[str] | None = None) -> int:
             )
         baseline = json.loads(args.baseline.read_text())
         team = stub_team()
+    sid = session_id(args.name or args.target_metric)
+    print(f"session {sid}")
     graph = build_graph(team, settings)
-    final = graph.invoke(
-        initial_state(args.hypothesis, args.target_metric, baseline),
-        config={
-            "recursion_limit": recursion_limit(settings),
-            "run_name": "argo-optimization",
-            "tags": ["argo", args.target_metric],
-        },
+    final = run_session(
+        graph, initial_state(args.hypothesis, args.target_metric, baseline), sid, settings
     )
     for m in final["messages"]:
         print(f"[{getattr(m, 'name', None) or m.type}] {m.content}")

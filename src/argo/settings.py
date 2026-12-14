@@ -27,6 +27,9 @@ class ArgoSettings:
     judge_explain_max_output_tokens: most tokens the Judge's model may write per explanation,
         so that each call's cost is bounded too. 300 is chosen as a starting point, no run.
     The Supervisor and the Runner use no model.
+    wixqa_run_budget_usd: WixQA-RAG's budget of one run, the most a run can spend (the value of
+        its ``run make`` when no budget is given). The Runner starts a run only when the rest of
+        the cap covers it. WixQA-RAG's figure, not one of ARGO's limits.
     """
 
     cost_cap_usd: float = 1.50
@@ -40,6 +43,7 @@ class ArgoSettings:
     judge_model: str = "gpt-6-luna"
     judge_explain_max_questions: int = 5
     judge_explain_max_output_tokens: int = 300
+    wixqa_run_budget_usd: float = 1.00
 
     def __post_init__(self) -> None:
         if self.cost_cap_usd <= 0:

@@ -12,6 +12,7 @@ dependencies = [
     "langgraph>=1.0",
     "langchain-core>=1.0",
     "langchain-openai>=1.0",
+    "langsmith>=0.16.12",
 ]
 
 [dependency-groups]
@@ -35,3 +36,7 @@ markers = [
 line-length = 100
 target-version = "py311"
 extend-exclude = ["*.md"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["argo"]
+known-local-folder = ["wixqa_fakes"]

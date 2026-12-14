@@ -30,6 +30,13 @@ class FailureExplanation(TypedDict):
     explanation: str
 
 
+class RunFailure(TypedDict):
+    """Why the Runner made no comparable run in this cycle."""
+
+    reason: str
+    ends_session: bool  # True: the supervisor stops (no budget, no yes); False: the cycle ends
+
+
 class EvaluationState(TypedDict):
     # --- fields from the original design ---
     messages: Annotated[list[BaseMessage], operator.add]
@@ -51,6 +58,9 @@ class EvaluationState(TypedDict):
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
     failure_explanations: list[FailureExplanation]  # the Judge's, replaced each cycle
+    run_failure: RunFailure | None  # set by the Runner when its cycle made no comparable run
+    latest_run_cost_usd: float  # what the latest run spent, from its record
+    latest_run_latency_s: float  # median latency of the latest run, from its record
 
 
 def initial_state(
@@ -77,4 +87,7 @@ def initial_state(
         decision="",
         stop_reason="",
         failure_explanations=[],
+        run_failure=None,
+        latest_run_cost_usd=0.0,
+        latest_run_latency_s=0.0,
     )

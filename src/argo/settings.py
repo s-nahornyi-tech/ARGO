@@ -24,6 +24,8 @@ class ArgoSettings:
     judge_explain_max_questions: most failed questions the Judge's model explains in one
         judging, so that its cost stays bounded; the rest are listed as skipped. 5 is chosen
         as a starting point, no run.
+    judge_explain_max_output_tokens: most tokens the Judge's model may write per explanation,
+        so that each call's cost is bounded too. 300 is chosen as a starting point, no run.
     The Supervisor and the Runner use no model.
     """
 
@@ -37,6 +39,7 @@ class ArgoSettings:
     optimizer_model: str = "gpt-6.1-terra"
     judge_model: str = "gpt-6-luna"
     judge_explain_max_questions: int = 5
+    judge_explain_max_output_tokens: int = 300
 
     def __post_init__(self) -> None:
         if self.cost_cap_usd <= 0:
@@ -47,3 +50,5 @@ class ArgoSettings:
             raise ValueError("est_run_cost_usd must be non-negative")
         if self.judge_explain_max_questions < 0:
             raise ValueError("judge_explain_max_questions must be non-negative")
+        if self.judge_explain_max_output_tokens < 1:
+            raise ValueError("judge_explain_max_output_tokens must be at least 1")

@@ -11,10 +11,10 @@ from langchain_core.messages import AIMessage
 
 from argo.agents import StubJudge
 from argo.agents.explain import (
-    ExplainingJudge,
-    FailedQuestion,
     MAX_PASSAGE_CHARS,
     ExplainError,
+    ExplainingJudge,
+    FailedQuestion,
     FailureExplainer,
     RetrievedPassage,
     make_judge_model,

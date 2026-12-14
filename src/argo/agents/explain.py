@@ -34,6 +34,10 @@ SYSTEM_PROMPT = (
     "Do not suggest fixes. Plain text, no lists."
 )
 
+# Each retrieved passage is cut to this many characters in the prompt, so that the input of one
+# call stays bounded. Chosen as a starting point, no run.
+MAX_PASSAGE_CHARS = 800
+
 
 @dataclass(frozen=True)
 class RetrievedPassage:
@@ -73,16 +77,29 @@ class ExplainResult:
     cost_usd: float = 0.0
 
 
+class ExplainError(RuntimeError):
+    """A call of the Judge's model failed; ``partial`` holds what the earlier calls cost."""
+
+    def __init__(self, message: str, partial: ExplainResult):
+        super().__init__(message)
+        self.partial = partial
+
+
 def make_judge_model(settings: ArgoSettings) -> BaseChatModel:
     """The Judge's real model; reads ``OPENAI_API_KEY`` from the environment."""
     from langchain_openai import ChatOpenAI
 
-    return ChatOpenAI(model=settings.judge_model)
+    return ChatOpenAI(
+        model=settings.judge_model, max_tokens=settings.judge_explain_max_output_tokens
+    )
 
 
 def build_prompt(q: FailedQuestion) -> list[SystemMessage | HumanMessage]:
     passages = (
-        "\n".join(f"- [{p.article_id}] {p.title}: {p.text}" for p in q.retrieved) or "- (none)"
+        "\n".join(
+            f"- [{p.article_id}] {p.title}: {p.text[:MAX_PASSAGE_CHARS]}" for p in q.retrieved
+        )
+        or "- (none)"
     )
     missed = ", ".join(q.missed_article_ids()) or "(none)"
     body = (
@@ -109,11 +126,15 @@ class FailureExplainer:
             skipped_question_ids=[q.question_id for q in failures[self.max_questions :]]
         )
         for q in failures[: self.max_questions]:
-            reply = self.model.invoke(build_prompt(q))
-            if not isinstance(reply, AIMessage):
-                raise TypeError(f"the model returned {type(reply).__name__}, not AIMessage")
-            # Raises before the explanation is kept when the reply carries no usage.
-            result.cost_usd += call_cost_usd(self.model_name, reply)
+            try:
+                reply = self.model.invoke(build_prompt(q))
+                if not isinstance(reply, AIMessage):
+                    raise TypeError(f"the model returned {type(reply).__name__}, not AIMessage")
+                cost = call_cost_usd(self.model_name, reply)
+            except Exception as exc:
+                # The earlier calls are paid: their cost goes back with the error.
+                raise ExplainError(f"explaining {q.question_id} failed: {exc}", result) from exc
+            result.cost_usd += cost
             usage = reply.usage_metadata or {}
             result.input_tokens += usage.get("input_tokens", 0)
             result.output_tokens += usage.get("output_tokens", 0)
@@ -153,7 +174,16 @@ class ExplainingJudge:
 
         wanted = failed[: self.explainer.max_questions]
         failures = self.source.failed_questions(run_id, wanted) if wanted else []
-        result = self.explainer.explain(failures)
+        error = ""
+        try:
+            result = self.explainer.explain(failures)
+        except ExplainError as exc:
+            # Spend so far still reaches the state; the session goes on without the rest.
+            result, error = exc.partial, str(exc)
+            done = {e["question_id"] for e in result.explanations}
+            result.skipped_question_ids = [
+                q.question_id for q in failures if q.question_id not in done
+            ] + result.skipped_question_ids
         result.skipped_question_ids = failed[len(wanted) :] + result.skipped_question_ids
 
         spent = update.get("total_cost_spent", state["total_cost_spent"])
@@ -167,7 +197,9 @@ class ExplainingJudge:
             f"Explained {len(result.explanations)} failed questions of {run_id or 'the baseline'}"
             f" for {result.cost_usd:.4f} USD"
         )
-        if result.skipped_question_ids:
+        if error:
+            note += f"; a call failed ({error}), its cost is unknown and not counted"
+        elif result.skipped_question_ids:
             note += f"; {len(result.skipped_question_ids)} over the limit not explained"
         update["messages"] = [
             *update.get("messages", []),

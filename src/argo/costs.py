@@ -1,7 +1,7 @@
-"""Prices of the models ARGO's agents call, and the cost of one call.
+"""Cost of one model call, from the token usage the API returns.
 
-Prices on 2026-12-14 (developers.openai.com/api/docs/pricing, standard tier), in US dollars per
-million tokens, as PROJECT.md records them under "Decided".
+Prices are those of PROJECT.md, "Decided" (standard tier, US dollars per million tokens,
+2026-12-14): input, output.
 """
 
 from __future__ import annotations
@@ -15,15 +15,15 @@ PRICES_USD_PER_MILLION: dict[str, tuple[float, float]] = {
 
 
 def call_cost_usd(model: str, message: AIMessage) -> float:
-    """Cost of one call, from the token usage the API returned with ``message``.
+    """US dollars of one call, from the message's usage_metadata.
 
-    Raises ValueError for a model without a price and for a reply without token usage, so that
-    no call is ever counted as free.
+    Raises ValueError for a model without a price or a message without usage, so that a
+    call is never counted as free.
     """
     if model not in PRICES_USD_PER_MILLION:
         raise ValueError(f"no price for model {model!r}")
-    usage = message.usage_metadata
+    usage = getattr(message, "usage_metadata", None)
     if not usage:
-        raise ValueError(f"the reply of {model!r} carries no token usage")
+        raise ValueError(f"the reply of {model!r} carries no usage_metadata")
     price_in, price_out = PRICES_USD_PER_MILLION[model]
-    return (usage["input_tokens"] * price_in + usage["output_tokens"] * price_out) / 1_000_000
+    return (usage["input_tokens"] * price_in + usage["output_tokens"] * price_out) / 1e6

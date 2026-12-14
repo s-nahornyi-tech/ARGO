@@ -3,9 +3,9 @@
 import json
 
 import pytest
-from argo.agents.runner import WixQARunner
 from wixqa_fakes import BASELINE_RUN, FakeApprover, FakeWixQA, recorded_run
 
+from argo.agents.runner import WixQARunner
 from argo.settings import ArgoSettings
 from argo.state import initial_state
 
@@ -190,3 +190,16 @@ def test_the_baseline_config_is_the_config_of_the_current_baseline_run():
     runner(state_with(TOP_K_20))
     assert approver.asked[0].baseline_config == "baseline-002"
     assert approver.asked[0].baseline_run == BASELINE_RUN
+
+
+def test_run_one_prints_the_run_and_spends_nothing_without_a_yes(capsys):
+    from argo.wixqa.run_one import main
+
+    repo = FakeWixQA(on_label={LABEL: (recorded_run(RUN_ID, spent=0.07, latency=1.8), "success")})
+    args = ["--parameter", "retrieval.top_k", "--value", "20"]
+    assert main(args, repo=repo, approver=FakeApprover(answer=False)) == 1
+    assert repo.labels == []
+    assert "did not say yes" in capsys.readouterr().out
+
+    assert main(args, repo=repo, approver=FakeApprover(answer=True)) == 0
+    assert f"run {RUN_ID}: cost $0.0700, median latency 1.80s" in capsys.readouterr().out

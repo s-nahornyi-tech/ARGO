@@ -16,10 +16,15 @@ BASELINE_RUN = "20261203T154719Z-baseline-k10"
 
 
 def main_files() -> dict[str, str]:
-    """The files of WixQA-RAG's main that the Runner reads, from tests/data/wixqa."""
-    return {
+    """The files of WixQA-RAG's main that the Runner reads, from tests/data/wixqa.
+
+    WixQA-RAG's last spec on main is 010, so a new spec branch is numbered 011.
+    """
+    files = {
         p.relative_to(DATA).as_posix(): p.read_text() for p in DATA.rglob("*.json") if p.is_file()
     }
+    files["specs/010-baseline-k10-judged/spec.md"] = "# Spec 010\n"
+    return files
 
 
 def recorded_run(run_id: str, spent: float, latency: float, not_asked: int = 0) -> dict[str, str]:

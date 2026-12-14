@@ -212,3 +212,17 @@ def test_trace_tags_a_session_that_fails(baseline, monkeypatch, no_tracing_env):
     root_id = next(r["id"] for r in _created(client) if r["name"] == sid)
     root_end = [u for u in _updated(client) if u["run_id"] == root_id][-1]
     assert "verdict:error" in root_end["tags"]
+
+
+def test_cli_replay_session_goes_through_run_session(tmp_path, monkeypatch, no_tracing_env):
+    (tmp_path / "evals").mkdir()
+    seen = {}
+
+    def fake_run_session(graph, state, sid, settings, client=None):
+        seen["sid"] = sid
+        return {"messages": [], "total_cost_spent": 0.0, "iteration_count": 0, "decision": ""}
+
+    monkeypatch.setattr(cli, "run_session", fake_run_session)
+    cli.main(["goal", "--wixqa-root", str(tmp_path), "--replay", "some-run", "--name", "replay"])
+    assert check_pr.is_run_id(seen["sid"])
+    assert seen["sid"].endswith("-replay")

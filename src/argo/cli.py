@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
-from argo.agents import stub_team
+from argo import records
+from argo.agents import Team, stub_team
+from argo.agents.judge import RecordsJudge
+from argo.agents.replay import RecordedRunner
+from argo.agents.stubs import StubOptimizer
 from argo.graph import build_graph
 from argo.session import run_session, session_id
 from argo.settings import ArgoSettings
@@ -22,6 +27,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-iterations", type=int, default=3)
     p.add_argument("--max-latency", type=float, default=2.5)
     p.add_argument(
+        "--wixqa-root",
+        type=Path,
+        default=os.environ.get("ARGO_WIXQA_ROOT") or None,
+        help="WixQA-RAG checkout whose records the Judge reads (default: $ARGO_WIXQA_ROOT); "
+        "without it the stub team runs on --baseline",
+    )
+    p.add_argument(
+        "--replay",
+        action="append",
+        metavar="RUN_ID",
+        help="judge this recorded WixQA-RAG run instead of starting one (repeatable)",
+    )
+    p.add_argument(
         "--name",
         help="short name of the session id (default: the target metric)",
     )
@@ -32,14 +50,29 @@ def main(argv: list[str] | None = None) -> int:
         max_iterations=args.max_iterations,
         max_latency_s=args.max_latency,
     )
-    if not args.baseline.is_file():
-        p.error(
-            f"baseline file not found: {args.baseline} (run from the repo root or pass --baseline)"
+    if args.replay:
+        # No Runner starts WixQA-RAG runs yet: the Judge reads recorded ones.
+        if args.wixqa_root is None:
+            p.error("--replay needs --wixqa-root or ARGO_WIXQA_ROOT")
+        if not (args.wixqa_root / "evals").is_dir():
+            p.error(f"not a WixQA-RAG checkout: {args.wixqa_root} has no evals/")
+        team = Team(
+            runner=RecordedRunner(args.replay),
+            judge=RecordsJudge(args.wixqa_root, check=records.wixqa_run_check),
+            optimizer=StubOptimizer(),
         )
-    baseline = json.loads(args.baseline.read_text())
+        baseline: dict = {}  # the Judge reads it from evals/baseline.json
+    else:
+        if not args.baseline.is_file():
+            p.error(
+                f"baseline file not found: {args.baseline} "
+                "(run from the repo root or pass --baseline)"
+            )
+        baseline = json.loads(args.baseline.read_text())
+        team = stub_team()
     sid = session_id(args.name or args.target_metric)
     print(f"session {sid}")
-    graph = build_graph(stub_team(), settings)
+    graph = build_graph(team, settings)
     final = run_session(
         graph, initial_state(args.hypothesis, args.target_metric, baseline), sid, settings
     )

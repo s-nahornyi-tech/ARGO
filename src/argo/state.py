@@ -20,6 +20,23 @@ class RunEvaluation(TypedDict):
     failed_question_ids: list[str]  # baseline passed, this run failed
 
 
+class FailureExplanation(TypedDict):
+    """Why one question failed, written by the Judge for the Optimizer."""
+
+    question_id: str
+    missed_article_ids: list[str]  # gold articles not retrieved, computed in code
+    explanation: str
+
+
+class ProposalRecord(TypedDict):
+    """One proposal of the Optimizer and what became of it."""
+
+    parameter: str  # dotted path in the WixQA-RAG config; "" when unreadable
+    value: Any
+    status: Literal["accepted", "refused"]
+    reason: str  # why it was refused; "" when accepted
+
+
 class EvaluationState(TypedDict):
     # --- fields from the original design ---
     messages: Annotated[list[BaseMessage], operator.add]
@@ -40,6 +57,8 @@ class EvaluationState(TypedDict):
     best_run: RunEvaluation | None  # best run so far on the target metric
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
+    failure_explanations: list[FailureExplanation]  # the Judge's, replaced each cycle
+    proposals: Annotated[list[ProposalRecord], operator.add]  # every proposal of the session
 
 
 def initial_state(
@@ -65,4 +84,6 @@ def initial_state(
         best_run=None,
         decision="",
         stop_reason="",
+        failure_explanations=[],
+        proposals=[],
     )

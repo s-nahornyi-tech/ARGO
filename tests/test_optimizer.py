@@ -270,7 +270,10 @@ def test_refused_proposal_is_never_run_and_the_next_cycle_starts(baseline):
     better = {**baseline["metrics"], TARGET: 0.47}
     team, _ = team_with(
         baseline,
-        [proposal(("retrieval.top_k", 20), ("index", "wixqa-002")), proposal(("index", "wixqa-002"))],
+        [
+            proposal(("retrieval.top_k", 20), ("index", "wixqa-002")),
+            proposal(("index", "wixqa-002")),
+        ],
         [better],
     )
     final = run_graph(team, baseline, ArgoSettings(cost_cap_usd=10))

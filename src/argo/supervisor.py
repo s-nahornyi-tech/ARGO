@@ -49,6 +49,13 @@ def make_supervisor(settings: ArgoSettings):
         if last == "":
             return _route("judge", "Analyse the baseline and sample failing questions.")
 
+        if last == "optimizer" and state["candidate"] is None:
+            # A refused proposal is a failed cycle: nothing is run, the next cycle may start.
+            reason = stop_reason(state, settings)
+            if reason:
+                return _finish(state, "rejected", reason)
+            return _route("optimizer", "Proposal refused. Propose one allowed, untried change.")
+
         if last == "optimizer":
             return _route("runner", f"Run candidate {state['active_config_path']}.")
 

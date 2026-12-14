@@ -300,7 +300,13 @@ def test_session_ends_with_a_reason_for_an_incomplete_run(root: Path):
     assert "incomplete" in final["messages"][-1].content
 
 
-def test_cli_session_over_the_recorded_runs(capsys):
+@pytest.fixture
+def check_passes(monkeypatch):
+    """WixQA-RAG's run check cannot pass on the trimmed copy; the CLI tests stand in for it."""
+    monkeypatch.setattr(records, "wixqa_run_check", passed)
+
+
+def test_cli_session_over_the_recorded_runs(capsys, check_passes):
     code = main(
         [
             "lift multi-article questions",
@@ -310,7 +316,6 @@ def test_cli_session_over_the_recorded_runs(capsys):
             CANDIDATE,
             "--max-iterations",
             "1",
-            "--no-run-check",
         ]
     )
     out = capsys.readouterr().out
@@ -319,10 +324,32 @@ def test_cli_session_over_the_recorded_runs(capsys):
     assert BASELINE in out
 
 
-def test_cli_reads_the_root_from_the_environment(capsys, monkeypatch):
+def test_cli_reads_the_root_from_the_environment(capsys, monkeypatch, check_passes):
     monkeypatch.setenv("ARGO_WIXQA_ROOT", str(DATA))
-    main(["goal", "--replay", CANDIDATE, "--max-iterations", "1", "--no-run-check"])
+    main(["goal", "--replay", CANDIDATE, "--max-iterations", "1"])
     assert "compared 200, gained 6, lost 37" in capsys.readouterr().out
+
+
+def test_cli_without_replay_keeps_the_stub_dry_run(capsys, monkeypatch):
+    monkeypatch.setenv("ARGO_WIXQA_ROOT", str(DATA))
+    main(["goal", "--max-iterations", "1"])
+    assert "Baseline multi_article_gold_found=0.39" in capsys.readouterr().out
+
+
+def test_cli_session_stops_when_the_run_check_fails(capsys, monkeypatch):
+    monkeypatch.setattr(records, "wixqa_run_check", lambda root, run_id: "the run check failed")
+    code = main(["goal", "--wixqa-root", str(DATA), "--replay", CANDIDATE])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "is not compared: the run check failed" in out
+    assert "compared 200" not in out
+
+
+def test_malformed_results_line_is_a_records_error(root: Path):
+    path = root / "evals" / "runs" / CANDIDATE / "results.jsonl"
+    path.write_text("[1, 2]\n")
+    with pytest.raises(records.RecordsError, match="line 1"):
+        records.read_run(root, CANDIDATE)
 
 
 # --- against a real WixQA-RAG checkout ----------------------------------------------------------

@@ -1,0 +1,74 @@
+{
+  "run_id": "20261203T154719Z-baseline-k10",
+  "started_at": "2026-12-03T15:47:19Z",
+  "commit": "7dc39a7bdfdb0757da55bb9e57b44641999c87be",
+  "uncommitted_changes": false,
+  "pipeline_config": "baseline-002",
+  "stand_ins": false,
+  "budget_usd": 1.0,
+  "spent_usd": 0.06496252,
+  "bound_of_a_question_usd": 0.00877476,
+  "calls_at_bound": 0,
+  "calls_above_bound": 0,
+  "replies_off_price": 0,
+  "config": {
+    "dataset": {
+      "name": "Wix/WixQA",
+      "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc"
+    },
+    "question_set": {
+      "version": "golden-001",
+      "role": "golden",
+      "fingerprint": "c5c7e3997778cd85cfb824c4605e771354a9c929ec061e5c06a3b62ebb71a2fa"
+    },
+    "index": "wixqa-001",
+    "models": {
+      "embedding": "text-embedding-3-small",
+      "generation": "gpt-6-luna"
+    },
+    "prompts": {
+      "instructions": "You answer questions from users of Wix, a website builder. Use only the help-center passages given in the message. When the answer is a procedure, give the steps in order. Do not add anything that the passages do not say. If the passages do not contain what is needed to answer the question, reply with exactly this sentence and nothing else: I don't know.",
+      "layout": "passages-question-v1",
+      "no_answer": "I don't know."
+    },
+    "retrieval": {
+      "similarity": "cosine",
+      "search": "exact",
+      "top_k": 10
+    },
+    "reranking": {
+      "enabled": false
+    },
+    "context": {
+      "passages": "all-retrieved",
+      "passage_text": "whole"
+    },
+    "generation": {
+      "reasoning_effort": "none",
+      "max_output_tokens": 1000,
+      "temperature": null,
+      "prompt_cache": "off",
+      "service_tier": "default"
+    },
+    "limits": {
+      "timeout_seconds": 60,
+      "max_calls": 4,
+      "retry_wait_seconds": 2
+    },
+    "seeds": {},
+    "concurrency": 1,
+    "prices": [
+      {
+        "model": "text-embedding-3-small",
+        "usd_per_million_input_tokens": 0.02,
+        "usd_per_million_output_tokens": 0.0
+      },
+      {
+        "model": "gpt-6-luna",
+        "usd_per_million_input_tokens": 0.1,
+        "usd_per_million_output_tokens": 0.5
+      }
+    ],
+    "experiment": null
+  }
+}

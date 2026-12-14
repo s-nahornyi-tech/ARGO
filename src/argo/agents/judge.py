@@ -28,10 +28,6 @@ def _kind_of_target(target_metric: str) -> str | None:
     return None
 
 
-def _no_check(root: Path, run_id: str) -> str | None:
-    return None
-
-
 def _stop(reason: str) -> dict[str, Any]:
     return {
         "stop_reason": reason,
@@ -41,12 +37,12 @@ def _stop(reason: str) -> dict[str, Any]:
 
 
 class RecordsJudge:
-    """``check`` runs WixQA-RAG's ``run check`` of one run (``records.wixqa_run_check``); pass
-    ``None`` to skip it, for a copy of the records that the check cannot read."""
+    """``check`` is WixQA-RAG's ``run check`` of one run (``records.wixqa_run_check``); tests
+    pass a stand-in, since the trimmed copy of the records cannot pass the real one."""
 
-    def __init__(self, root: Path, check: RunCheck | None = records.wixqa_run_check):
+    def __init__(self, root: Path, check: RunCheck = records.wixqa_run_check):
         self.root = Path(root)
-        self.check = check or _no_check
+        self.check = check
 
     def _read(self, run_id: str) -> tuple[records.RunRecord, records.QuestionSet]:
         problem = self.check(self.root, run_id)

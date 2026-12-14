@@ -124,7 +124,10 @@ def read_run(root: Path, run_id: str) -> RunRecord:
     try:
         for number, line in enumerate(results.read_text().splitlines(), start=1):
             if line.strip():
-                entries.append(json.loads(line))
+                entry = json.loads(line)
+                if not isinstance(entry, dict) or not isinstance(entry.get("question_id"), str):
+                    raise RecordsError(f"{results} line {number} is not an entry of a question")
+                entries.append(entry)
     except FileNotFoundError:
         raise RecordsError(f"{results} does not exist") from None
     except json.JSONDecodeError as error:

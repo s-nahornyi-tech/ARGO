@@ -38,11 +38,6 @@ def main(argv: list[str] | None = None) -> int:
         metavar="RUN_ID",
         help="judge this recorded WixQA-RAG run instead of starting one (repeatable)",
     )
-    p.add_argument(
-        "--no-run-check",
-        action="store_true",
-        help="skip WixQA-RAG's run check, for a copy of the records it cannot read",
-    )
     args = p.parse_args(argv)
 
     settings = ArgoSettings(
@@ -50,21 +45,19 @@ def main(argv: list[str] | None = None) -> int:
         max_iterations=args.max_iterations,
         max_latency_s=args.max_latency,
     )
-    if args.wixqa_root is not None:
+    if args.replay:
+        # No Runner starts WixQA-RAG runs yet: the Judge reads recorded ones.
+        if args.wixqa_root is None:
+            p.error("--replay needs --wixqa-root or ARGO_WIXQA_ROOT")
         if not (args.wixqa_root / "evals").is_dir():
             p.error(f"not a WixQA-RAG checkout: {args.wixqa_root} has no evals/")
-        if not args.replay:
-            p.error("--wixqa-root needs --replay: no Runner starts WixQA-RAG runs yet")
-        check = None if args.no_run_check else records.wixqa_run_check
         team = Team(
             runner=RecordedRunner(args.replay),
-            judge=RecordsJudge(args.wixqa_root, check=check),
+            judge=RecordsJudge(args.wixqa_root, check=records.wixqa_run_check),
             optimizer=StubOptimizer(),
         )
         baseline: dict = {}  # the Judge reads it from evals/baseline.json
     else:
-        if args.replay:
-            p.error("--replay needs --wixqa-root or ARGO_WIXQA_ROOT")
         if not args.baseline.is_file():
             p.error(
                 f"baseline file not found: {args.baseline} "

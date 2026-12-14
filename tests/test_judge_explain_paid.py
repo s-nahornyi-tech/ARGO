@@ -54,9 +54,7 @@ QUESTIONS = [
 @pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="OPENAI_API_KEY is not set")
 def test_judge_explain_two_questions_under_one_cent():
     settings = ArgoSettings()
-    explainer = FailureExplainer(
-        make_judge_model(settings), settings.judge_model, max_questions=2
-    )
+    explainer = FailureExplainer(make_judge_model(settings), settings.judge_model, max_questions=2)
 
     result = explainer.explain(QUESTIONS)
 

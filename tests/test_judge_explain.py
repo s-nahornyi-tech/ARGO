@@ -8,6 +8,7 @@ from collections.abc import Sequence
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from pydantic import Field
 
 from argo.agents import StubJudge
 from argo.agents.explain import (
@@ -38,7 +39,7 @@ def reply(text: str, tokens_in: int = 1_000, tokens_out: int = 100) -> AIMessage
 class ScriptedModel(GenericFakeChatModel):
     """A stand-in model that also keeps the prompts it was given."""
 
-    prompts: list = []
+    prompts: list = Field(default_factory=list)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         self.prompts.append(messages)
@@ -67,7 +68,10 @@ class RecordingSource:
 
     def failed_questions(self, run_id: str, question_ids: Sequence[str]) -> list[FailedQuestion]:
         self.calls.append((run_id, list(question_ids)))
-        return [question(q, gold=[f"{q}-a1", f"{q}-a2"], retrieved=[f"{q}-a1", "x"]) for q in question_ids]
+        return [
+            question(q, gold=[f"{q}-a1", f"{q}-a2"], retrieved=[f"{q}-a1", "x"])
+            for q in question_ids
+        ]
 
 
 # --- cost and settings -----------------------------------------------------------------
@@ -101,8 +105,12 @@ def test_settings_reject_negative_question_limit():
 
 
 def test_explains_each_question_and_sums_cost():
-    model = scripted([reply("Missed a2: passages were about billing.", 1_000, 100),
-                      reply("Missed b2: passages were about domains.", 3_000, 200)])
+    model = scripted(
+        [
+            reply("Missed a2: passages were about billing.", 1_000, 100),
+            reply("Missed b2: passages were about domains.", 3_000, 200),
+        ]
+    )
     explainer = FailureExplainer(model, MODEL, max_questions=5)
     result = explainer.explain(
         [question("q-1", ["a1", "a2"], ["a1", "x"]), question("q-2", ["b1", "b2"], ["b1"])]
@@ -126,11 +134,16 @@ def test_missed_articles_are_computed_without_the_model():
 
 def test_prompt_names_question_gold_articles_and_retrieved_passages():
     model = scripted([reply("why")])
-    FailureExplainer(model, MODEL, max_questions=5).explain(
-        [question("q-9", ["g1", "g2"], ["r1"])]
-    )
+    FailureExplainer(model, MODEL, max_questions=5).explain([question("q-9", ["g1", "g2"], ["r1"])])
     prompt = "\n".join(str(m.content) for m in model.prompts[0])
-    for needle in ("How do I do the thing of q-9?", "g1", "g2", "r1", "Title of r1", "Text about r1."):
+    for needle in (
+        "How do I do the thing of q-9?",
+        "g1",
+        "g2",
+        "r1",
+        "Title of r1",
+        "Text about r1.",
+    ):
         assert needle in prompt
 
 

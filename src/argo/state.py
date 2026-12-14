@@ -22,6 +22,14 @@ class RunEvaluation(TypedDict):
     compared: NotRequired[int]  # questions compared with the baseline
 
 
+class FailureExplanation(TypedDict):
+    """Why one question failed, written by the Judge for the Optimizer."""
+
+    question_id: str
+    missed_article_ids: list[str]  # gold articles not retrieved, computed without a model
+    explanation: str  # the Judge model's short account of the likely cause
+
+
 class EvaluationState(TypedDict):
     # --- fields from the original design ---
     messages: Annotated[list[BaseMessage], operator.add]
@@ -39,6 +47,7 @@ class EvaluationState(TypedDict):
     candidate: dict[str, Any] | None  # optimizer's proposed config change
     last_node: str  # agent that ran last ("" before the first dispatch)
     failure_sample: list[str]  # question ids the optimizer should study
+    failure_explanations: list[FailureExplanation]  # replaced by the Judge every judging
     best_run: RunEvaluation | None  # best run so far on the target metric
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
@@ -64,6 +73,7 @@ def initial_state(
         candidate=None,
         last_node="",
         failure_sample=[],
+        failure_explanations=[],
         best_run=None,
         decision="",
         stop_reason="",

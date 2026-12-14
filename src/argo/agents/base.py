@@ -16,4 +16,4 @@ class Team:
 
     runner: Agent  # writes evals/configs/*.json, runs the pipeline, records cost/latency
     judge: Agent  # runs evals/judges/, compares to baseline, samples failures
-    optimizer: Agent  # reflects on failures, proposes the next config or patch
+    optimizer: Agent  # reflects on failures, proposes the next one-parameter config change

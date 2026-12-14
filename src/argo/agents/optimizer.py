@@ -160,6 +160,13 @@ def _prompt(state: EvaluationState, baseline_config: Mapping[str, Any] | None) -
         f"Failure explanations:\n{failures}\n\n"
         f"Already tried in this session:\n{tried_text}\n"
     )
+    refused = [p for p in state.get("proposals", []) if p["status"] == "refused"]
+    if refused:
+        user += (
+            "\nRefused earlier in this session (each cost a cycle):\n"
+            + "\n".join(f"- {p['reason']}" for p in refused)
+            + "\n"
+        )
     if rejected:
         user += f"\nSupervisor's last note: {rejected[0]}\n"
     return [SystemMessage(SYSTEM_PROMPT.format(allowed="\n".join(allowed))), HumanMessage(user)]

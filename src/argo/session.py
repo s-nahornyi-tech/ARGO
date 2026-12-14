@@ -6,7 +6,8 @@ request (``PROJECT.md``, "Pull requests"), so a verdict can name the session tha
 
 The id is the name of the session's root run in LangSmith. The graph runs inside it, so the trace
 shows every supervisor decision and every agent step. The root run carries the tags
-``target:<metric>`` and, once the supervisor has finished, ``verdict:<decision>``.
+``target:<metric>`` and, once the supervisor has finished, ``verdict:<decision>``
+(``verdict:error`` when the session ends in an exception).
 
 Nothing is sent unless ``LANGSMITH_TRACING`` (or the older ``LANGCHAIN_TRACING_V2``) is ``true``.
 CI sets neither.
@@ -83,7 +84,11 @@ def run_session(
             client=client,
         ) as root,
     ):
-        final = graph.invoke(state, config=config)
+        try:
+            final = graph.invoke(state, config=config)
+        except BaseException:
+            root.add_tags(["verdict:error"])
+            raise
         decision = final.get("decision") or "none"
         root.add_tags([f"verdict:{decision}"])
         root.end(

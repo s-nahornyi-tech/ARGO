@@ -105,8 +105,8 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
   stays within `max_latency_s`.
 - **Traceability.** Every session gets an id, its start time in UTC and a short
   name, for example `20261219T101500Z-multi-article`, the form of `Run:` in a
-  pull request. With the LangSmith variables set in `.env` (see `.env.example`),
-  the session is traced under that id, tagged `target:<metric>` and
+  pull request. With the LangSmith variables of `.env.example` exported in the
+  shell (ARGO does not read `.env` itself), the session is traced under that id, tagged `target:<metric>` and
   `verdict:<decision>`, with every supervisor decision and agent step inside.
   Without `LANGSMITH_TRACING=true` nothing is sent. A trace showing the
   supervisor reject one hypothesis and adopt the next will be linked here.
@@ -136,6 +136,7 @@ src/argo/
   guards.py         pure functions for budget, loop and acceptance checks
   supervisor.py     routing and stop decisions
   graph.py          LangGraph wiring and recursion limit
+  session.py        session id and LangSmith trace of a session
   agents/
     base.py         Agent protocol and Team
     stubs.py        deterministic Runner, Judge and Optimizer stand-ins
@@ -145,6 +146,7 @@ examples/
 tests/
   test_guards.py    cost cap, iteration limit, acceptance rule
   test_graph.py     end-to-end routing with scripted judge results
+  test_session.py   session id and tracing against a mock LangSmith client
 ```
 
 ## Contributing

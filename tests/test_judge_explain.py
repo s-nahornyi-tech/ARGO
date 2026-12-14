@@ -353,9 +353,11 @@ def test_worst_cost_of_a_call_counts_prompt_characters_and_the_output_limit():
 
 
 def test_explainer_stops_before_a_call_whose_worst_cost_would_cross_the_budget():
-    model = scripted([reply("one", 10, 10), reply("two", 10, 10), reply("three", 10, 10)])
-    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
     questions = [question(f"q-{i}", ["a"], ["r"]) for i in range(3)]
+    chars = prompt_chars(questions[0])
+    # each reply uses its whole worst case: input tokens = prompt characters, full output
+    model = scripted([reply(t, chars, 300) for t in ("one", "two", "three")])
+    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
     one_call = max_call_cost_usd_for(explainer, questions[0])
 
     result = explainer.explain(questions, budget_usd=one_call * 1.5)
@@ -374,12 +376,16 @@ def test_explainer_without_budget_for_one_call_calls_nothing():
     assert result.skipped_question_ids == ["q-1"]
 
 
-def max_call_cost_usd_for(explainer, q):
+def prompt_chars(q):
     from argo.agents.explain import build_prompt
+
+    return sum(len(str(m.content)) for m in build_prompt(q))
+
+
+def max_call_cost_usd_for(explainer, q):
     from argo.costs import max_call_cost_usd
 
-    chars = sum(len(str(m.content)) for m in build_prompt(q))
-    return max_call_cost_usd(MODEL, chars, explainer.max_output_tokens)
+    return max_call_cost_usd(MODEL, prompt_chars(q), explainer.max_output_tokens)
 
 
 def test_judge_spends_at_most_the_reserve_and_what_is_left_of_the_cap(baseline):
@@ -391,7 +397,8 @@ def test_judge_spends_at_most_the_reserve_and_what_is_left_of_the_cap(baseline):
 
     settings = ArgoSettings(cost_cap_usd=1.50, judge_explain_reserve_usd=0.01)
     source = RecordingSource()
-    model = scripted([reply("why", 10, 10)] * 3)
+    chars = prompt_chars(source_question("q-5"))
+    model = scripted([reply("why", chars, 300)] * 3)
     explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
     judge = ExplainingJudge(LosingJudge(cost_per_judgement=0.0), explainer, source, settings)
     one_call = max_call_cost_usd_for(explainer, source_question("q-5"))

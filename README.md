@@ -109,13 +109,15 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
 
 ## Quick start
 
+[uv](https://docs.astral.sh/uv/) manages the environment; `uv.lock` is the lock file and
+`.python-version` names the Python version.
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q
+uv sync --locked
+uv run pytest -q
 
 # end-to-end dry run with stub agents and an example baseline
-argo "Improve multi-article recall without exceeding 2.5s latency"
+uv run argo "Improve multi-article recall without exceeding 2.5s latency"
 ```
 
 The CLI exits with 0 when a config is adopted and 1 when the loop stops

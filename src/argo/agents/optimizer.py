@@ -47,8 +47,7 @@ ALLOWED_PARAMETERS: dict[str, tuple[Callable[[object], bool], str]] = {
     "index": (_one_of(INDEXES), " or ".join(json.dumps(i) for i in INDEXES)),
 }
 
-# What a config without the field means, for fields WixQA-RAG lets a config leave out.
-_DEFAULTS = {"retrieval.method": "dense"}
+_ABSENT = object()  # a field the baseline config does not write
 
 
 class ParameterChange(BaseModel):
@@ -76,7 +75,7 @@ def baseline_value(config: Mapping[str, Any], parameter: str) -> Any:
     node: Any = config
     for part in parameter.split("."):
         if not isinstance(node, Mapping) or part not in node:
-            return _DEFAULTS.get(parameter)
+            return _ABSENT
         node = node[part]
     return node
 
@@ -100,6 +99,9 @@ def refusal_reason(
         return f"{change.parameter} = {_key(change.value)} is not allowed; expected {expected}"
     if baseline_config is not None:
         current = baseline_value(baseline_config, change.parameter)
+        if current is _ABSENT:
+            # The Runner changes only fields the baseline writes (argo.wixqa.config.apply_change).
+            return f"{change.parameter} is not in the baseline config, so it cannot be changed"
         if _key(current) == _key(change.value):
             return f"{change.parameter} = {_key(change.value)} is the baseline's own value"
     for t in tried:
@@ -126,7 +128,10 @@ def _prompt(state: EvaluationState, baseline_config: Mapping[str, Any] | None) -
     for parameter, (_, expected) in ALLOWED_PARAMETERS.items():
         line = f"- {parameter}: {expected}"
         if baseline_config is not None:
-            line += f" (baseline: {_key(baseline_value(baseline_config, parameter))})"
+            current = baseline_value(baseline_config, parameter)
+            if current is _ABSENT:
+                continue  # the Runner could not apply it
+            line += f" (baseline: {_key(current)})"
         allowed.append(line)
 
     target = state["target_metric"]

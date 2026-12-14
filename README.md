@@ -12,8 +12,8 @@ pipeline, which already has the measurement base: a 6,221-article corpus, the
 `evals/baseline.json`.
 
 > **Status:** scaffold. The graph, shared state, routing and safeguards are
-> real and tested. The three worker agents are deterministic stubs; wiring them
-> to WixQA-RAG and an LLM is the next step (see [Roadmap](#roadmap)).
+> real and tested. The Judge reads WixQA-RAG's recorded runs (`ARGO_WIXQA_ROOT`);
+> the Runner and the Optimizer are still deterministic stubs (see [Roadmap](#roadmap)).
 
 ## Architecture
 
@@ -118,6 +118,10 @@ uv run pytest -q
 
 # end-to-end dry run with stub agents and an example baseline
 uv run argo "Improve multi-article recall without exceeding 2.5s latency"
+
+# judge a recorded WixQA-RAG run against the current baseline, at no cost
+ARGO_WIXQA_ROOT=../WixQA-RAG uv run argo "Improve multi-article recall" \
+    --replay 20261130T080441Z-exp-rerank-n50 --max-iterations 1
 ```
 
 The CLI exits with 0 when a config is adopted and 1 when the loop stops
@@ -153,8 +157,8 @@ written from `docs/templates/experiment.md` before it runs.
 
 ## Roadmap
 
-- [ ] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
+- [x] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
 - [ ] Experiment Runner: write configs and call the WixQA-RAG CLI via subprocess, parse cost and latency.
-- [ ] Judge: call `evals/judges/`, compute per-category Δ vs baseline, sample regressions.
+- [x] Judge: read recorded runs, compute Δ per breakdown vs baseline, list lost questions.
 - [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output, through `langchain-openai`.
 - [ ] LangSmith trace link and graph screenshot in this README.

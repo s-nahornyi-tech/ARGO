@@ -55,6 +55,10 @@ def make_supervisor(settings: ArgoSettings):
         if last == "runner":
             return _route("judge", f"Judge run {state['latest_run_id']} against the baseline.")
 
+        # The Judge could not judge (an incomplete run, a failed check): end with its reason.
+        if last == "judge" and state["stop_reason"]:
+            return _finish(state, "rejected", state["stop_reason"])
+
         if last == "judge" and state["latest_run_id"]:
             run = state["metrics_history"][-1]
             reference = state["current_baseline"].get("metrics", {})

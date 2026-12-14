@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 
 from langchain_core.messages import BaseMessage, HumanMessage
 
@@ -18,6 +18,8 @@ class RunEvaluation(TypedDict):
     metrics: dict[str, float]  # e.g. multi_article_gold_found, latency_p50_s
     cost_usd: float
     failed_question_ids: list[str]  # baseline passed, this run failed
+    gained_question_ids: NotRequired[list[str]]  # baseline failed, this run passed
+    compared: NotRequired[int]  # questions compared with the baseline
 
 
 class EvaluationState(TypedDict):

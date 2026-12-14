@@ -22,6 +22,13 @@ class RunEvaluation(TypedDict):
     compared: NotRequired[int]  # questions compared with the baseline
 
 
+class RunFailure(TypedDict):
+    """Why the Runner made no comparable run in this cycle."""
+
+    reason: str
+    ends_session: bool  # True: the supervisor stops (no budget, no yes); False: the cycle ends
+
+
 class EvaluationState(TypedDict):
     # --- fields from the original design ---
     messages: Annotated[list[BaseMessage], operator.add]
@@ -42,6 +49,9 @@ class EvaluationState(TypedDict):
     best_run: RunEvaluation | None  # best run so far on the target metric
     decision: str  # "adopted" | "rejected" | "" while running
     stop_reason: str  # why the supervisor ended the loop
+    run_failure: RunFailure | None  # set by the Runner when its cycle made no comparable run
+    latest_run_cost_usd: float  # what the latest run spent, from its record
+    latest_run_latency_s: float  # median latency of the latest run, from its record
 
 
 def initial_state(
@@ -67,4 +77,7 @@ def initial_state(
         best_run=None,
         decision="",
         stop_reason="",
+        run_failure=None,
+        latest_run_cost_usd=0.0,
+        latest_run_latency_s=0.0,
     )

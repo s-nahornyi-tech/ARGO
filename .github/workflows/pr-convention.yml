@@ -34,7 +34,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      # The checkout is needed for one rule: a spec branch has its directory under specs/.
+      # The checkout is needed for one rule: the experiment document that an exp pull request
+      # names on its line Experiment: exists.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

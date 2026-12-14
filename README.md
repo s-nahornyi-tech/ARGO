@@ -146,9 +146,10 @@ tests/
 ## Contributing
 
 `PROJECT.md` holds the project's facts, limits and open decisions. Pull requests follow the
-convention there (Conventional Commits titles and `Spec:` / `Run:` / `Compared-With:` closing
-lines), checked by the `pr-convention` workflow. The agent roles that build this repository live
-in `.claude/agents/`; an experiment is written from `docs/templates/experiment.md` before it runs.
+convention there (Conventional Commits titles, `<type>/<short-name>` branches and `Run:` /
+`Compared-With:` closing lines), checked by the `pr-convention` workflow. Work is tracked in
+issues. The agent roles that build this repository live in `.claude/agents/`; an experiment is
+written from `docs/templates/experiment.md` before it runs.
 
 ## Roadmap
 

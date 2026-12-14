@@ -7,8 +7,7 @@ Result:
 
 Details: 
 
-Spec: 
+Experiment: 
 Closes #
 Run: 
 Compared-With: 
-Judge-Run: 

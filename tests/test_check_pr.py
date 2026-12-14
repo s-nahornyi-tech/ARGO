@@ -22,13 +22,12 @@ def errors(title, branch, text, root=Path(".")):
     return check_pr.check(title, branch, text, root)
 
 
-def test_feat_with_spec_none_and_run_none_passes():
-    assert errors("feat(graph): add a node", "feat/add-node", body("Spec: none", "Run: none")) == []
+def test_feat_with_run_none_passes():
+    assert errors("feat(graph): add a node", "feat/add-node", body("Run: none")) == []
 
 
 def test_footer_of_the_tool_is_allowed_after_closing_lines():
-    text = body("Spec: none", "Run: none", footer=True)
-    assert errors("feat: add", "feat/add", text) == []
+    assert errors("feat: add", "feat/add", body("Closes #3", "Run: none", footer=True)) == []
 
 
 def test_docs_needs_no_closing_lines():
@@ -43,51 +42,70 @@ def test_bad_titles(title):
     assert check_pr.check_title(title)
 
 
+@pytest.mark.parametrize("branch", ["scaffold/initial", "001-exp-k20", "feat/Add_Node", "feat"])
+def test_bad_branches(branch):
+    assert check_pr.check_branch(branch, "feat")
+
+
 def test_branch_prefix_must_match_title_type():
-    found = errors("fix: repair", "feat/repair", body("Spec: none", "Run: none"))
+    found = errors("fix: repair", "feat/repair", body("Run: none"))
     assert any("differs from the type" in e for e in found)
 
 
 def test_feat_without_run_line_fails():
-    found = errors("feat: add", "feat/add", body("Spec: none"))
+    found = errors("feat: add", "feat/add", body("Closes #3"))
     assert any('"Run:" is missing' in e for e in found)
 
 
 def test_closing_lines_out_of_order_fail():
-    found = errors("feat: add", "feat/add", body("Run: none", "Spec: none"))
+    found = errors("feat: add", "feat/add", body("Run: none", "Closes #3"))
     assert any("order" in e for e in found)
 
 
+def test_spec_line_is_no_longer_a_closing_line():
+    found = errors("feat: add", "feat/add", body("Spec: none", "Run: none"))
+    assert found == []  # "Spec: none" is ordinary text above the closing lines now
+
+
 def test_text_after_closing_lines_fails():
-    text = body("Spec: none", "Run: none") + "\nmore text\n"
+    text = body("Run: none") + "\nmore text\n"
     found = errors("feat: add", "feat/add", text)
-    assert any("missing at the end" in e or "other text follows" in e for e in found)
+    assert any("other text follows" in e for e in found)
 
 
 def test_run_id_needs_compared_with():
-    found = errors("feat: add", "feat/add", body("Spec: none", "Run: 20261219T101500Z-exp-k20"))
+    found = errors("feat: add", "feat/add", body("Run: 20261219T101500Z-multi-article"))
     assert any("Compared-With" in e for e in found)
 
 
-def test_experiment_on_spec_branch(tmp_path):
-    (tmp_path / "specs" / "001-exp-rerank-k20").mkdir(parents=True)
+def _experiment(root):
+    (root / "experiments").mkdir()
+    (root / "experiments" / "001-optimizer-prompt-v2.md").write_text("# Experiment\n")
+
+
+def test_experiment_passes(tmp_path):
+    _experiment(tmp_path)
     text = body(
-        "Spec: specs/001-exp-rerank-k20",
-        "Run: 20261219T101500Z-exp-rerank-k20",
-        "Compared-With: 20261203T154719Z-baseline-k10",
+        "Experiment: experiments/001-optimizer-prompt-v2.md",
+        "Run: 20261219T101500Z-prompt-v2",
+        "Compared-With: 20261218T090000Z-prompt-v1",
     )
-    assert errors("exp(retrieval): rerank 20", "001-exp-rerank-k20", text, tmp_path) == []
+    assert errors("exp(optimizer): prompt v2", "exp/optimizer-prompt-v2", text, tmp_path) == []
 
 
-def test_experiment_needs_a_run_id(tmp_path):
-    (tmp_path / "specs" / "001-exp-rerank-k20").mkdir(parents=True)
-    text = body("Spec: specs/001-exp-rerank-k20", "Run: none")
-    found = errors("exp: rerank", "001-exp-rerank-k20", text, tmp_path)
+def test_experiment_needs_document_and_run_id(tmp_path):
+    found = errors("exp: prompt v2", "exp/prompt-v2", body("Run: none"), tmp_path)
+    assert any('"Experiment:" is missing' in e for e in found)
     assert any("an experiment" in e for e in found)
 
 
-def test_spec_branch_without_directory_fails(tmp_path):
-    found = errors("exp: rerank", "001-exp-rerank-k20", body("Spec: none"), tmp_path)
+def test_experiment_document_must_exist(tmp_path):
+    text = body(
+        "Experiment: experiments/001-optimizer-prompt-v2.md",
+        "Run: 20261219T101500Z-prompt-v2",
+        "Compared-With: 20261218T090000Z-prompt-v1",
+    )
+    found = errors("exp: prompt v2", "exp/prompt-v2", text, tmp_path)
     assert any("does not exist" in e for e in found)
 
 

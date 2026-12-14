@@ -8,8 +8,8 @@ description: "Writes and checks the description of a pull request: a short note 
 Pull requests are squash-merged, so the description becomes the body of a commit on `main`
 (`PROJECT.md`, "Pull requests"). `git log` shows it as plain text: a markdown table or heading
 turns into broken text there, and a long report buries the one thing a reader of the history
-wants, which is what changed and why. The full story lives in files of the repository (the spec,
-`experiment.md`, the record of a run); the description points to them and does not repeat them.
+wants, which is what changed and why. The full story lives in the issue and in files of the repository (the experiment document,
+the LangSmith trace of a session); the description points to them and does not repeat them.
 
 ## The shape
 
@@ -19,14 +19,14 @@ between them.
 1. **What.** One to three sentences on what the pull request changes. This paragraph has no
    label.
 2. **`Why:`** One to three sentences.
-3. **`Result:`** Only when the pull request cites a run or a judging. One or two sentences with
+3. **`Result:`** Only when the pull request cites a run. One or two sentences with
    the key numbers and the decision: who took it and on which day, or that it waits for the
    owner.
 4. **`Details:`** The paths, from the repository root, of the files that hold the full story:
-   the spec, `experiment.md`, the record of the run, others that apply. A change whose full
+   the experiment document under `experiments/`, others that apply. A change whose full
    story is the diff itself leaves this part out.
-5. **The closing lines**, exactly as `PROJECT.md` defines them: `Spec:`, `Closes #<n>`, `Run:`,
-   `Compared-With:`, `Judge-Run:`, the ones the type of the title needs, in that order.
+5. **The closing lines**, exactly as `PROJECT.md` defines them: `Experiment:`, `Closes #<n>`,
+   `Run:`, `Compared-With:`, the ones the type of the title needs, in that order.
 
 ## The limits
 
@@ -49,20 +49,21 @@ request as it now stands. Do not append a log of what changed since the last ver
 ## An example
 
 ```text
-Lets the optimizer propose a reranker over 20 passages and measures it against the
-baseline on golden-001.
+Gives the optimizer a second prompt that reflects on each failing question before it
+proposes a change, and measures it against the first prompt.
 
-Why: multi-article questions find all their gold articles in only 39% of cases.
+Why: with the first prompt, sessions on multi-article questions ended at the iteration
+limit without an adopted config.
 
-Result: all gold articles found for 92 of 200 questions against 81 for the baseline
-(gained 17, lost 6), latency within 2.5 s. Adopted by the owner on 2026-12-20.
+Result: the session adopted a config at the second cycle and spent 0.41 US dollars,
+against no adoption and 0.92 for the first prompt. Adopted by the owner on 2026-12-20.
 
-Details: specs/001-exp-rerank-k20/experiment.md
+Details: experiments/001-optimizer-prompt-v2.md
 
-Spec: specs/001-exp-rerank-k20
+Experiment: experiments/001-optimizer-prompt-v2.md
 Closes #4
-Run: 20261219T101500Z-exp-rerank-k20
-Compared-With: 20261203T154719Z-baseline-k10
+Run: 20261219T101500Z-prompt-v2
+Compared-With: 20261218T090000Z-prompt-v1
 ```
 
 The numbers above are invented to show the shape; they come from no run.
@@ -73,7 +74,7 @@ Write the description to a file, for example `description.md`, then count the te
 closing lines and check the closing lines:
 
 ```bash
-sed -E '/^(Spec:|Closes #|Run:|Compared-With:|Judge-Run:)/,$d' description.md > above.txt
+sed -E '/^(Experiment:|Closes #|Run:|Compared-With:)/,$d' description.md > above.txt
 wc -w < above.txt          # at most 200
 grep -c . above.txt        # at most 30
 grep -nE '^\s*#|^\s*\||Generated with' above.txt   # must print nothing

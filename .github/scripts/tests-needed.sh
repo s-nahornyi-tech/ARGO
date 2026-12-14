@@ -35,7 +35,7 @@ set -euo pipefail
 NOT_READ_BY_TESTS=(
   '.claude/*'
   'docs/*'
-  'specs/*'
+  'experiments/*'
   '.env.example'
   'README.md'
   'PROJECT.md'

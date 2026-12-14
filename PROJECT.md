@@ -2,6 +2,8 @@
 
 The single source of project facts for agents. The owner may revise it; a change is a pull request that the owner approves.
 
+Stack: LangGraph for the graph and its state, `langchain-core` for messages; the chat-model package of a provider is added once the owner chooses one (Open, 2).
+
 ## Goal
 
 Turn the manual loop of improving a RAG pipeline (change a setting, run it, read the metrics, decide) into a closed loop run by a team of agents under a LangGraph supervisor, within hard limits on cost and iterations, with every decision traceable to a run.
@@ -12,12 +14,12 @@ The project succeeds when a reader can see, for a goal given in plain words, whi
 
 - ARGO drives **WixQA-RAG**, the owner's separate repository, which holds the measurement base: the WixQA corpus of 6,221 articles, the golden set `golden-001` of 200 questions, pipeline configs in `evals/configs/`, recorded runs in `evals/runs/`, judges in `evals/judges/` and the baseline in `evals/baseline.json`.
 - ARGO reads those records and starts runs there; it never edits them.
-- The project is led by its **owner**, who approves specs, limits and every paid run. Agents write the code.
+- The project is led by its **owner**, who approves issues, limits and every paid run. Agents write the code.
 - Positioning: a portfolio project that shows an agent system with real safeguards, not a toy loop.
 
 ## Invariants
 
-Binding on every spec.
+Binding on every issue.
 
 1. **Hard cost cap.** One optimization session spends at most the cap of "Decided". The supervisor checks spend before every step and does not start a cycle whose estimated cost would cross the cap. When it stops, it reports the best run found.
 2. **Iteration limit.** At most the number of optimize → run → judge cycles of "Decided". A graph recursion limit derived from it is a second line of defence.
@@ -28,23 +30,25 @@ Binding on every spec.
 7. **Cost and latency are part of a result.**
 8. **Traceability.** Every session is traced in LangSmith, and every verdict names its run.
 
-## Specs and experiments
+## Work and experiments
 
-ARGO does not use GitHub Spec Kit (owner's decision of 2026-12-14). A spec is a plain folder `specs/<NNN-short-name>/` with:
+ARGO has no specs (owner's decision of 2026-12-14). The unit of work is a **GitHub issue**: what has to hold and why, acceptance checks of the form "command → observable result", and tasks given to roles, tests first. The plan agent writes it; the owner approves it by opening or accepting it.
 
-- `spec.md`: what has to hold and why, the acceptance checks as "command → observable result", and the tasks, each given to one role, tests first;
-- for an experiment, `experiment.md`, written from `docs/templates/experiment.md`: hypothesis, the one changed parameter, and the decision rule, all fixed before the run.
+Two kinds of experiment are kept apart:
+
+- **A RAG experiment** changes the WixQA-RAG pipeline (k, reranker, chunking, RRF weights). ARGO's Optimizer proposes it and the Runner measures it as a WixQA-RAG run against WixQA-RAG's baseline. It is a result of a session, not a change to this repository.
+- **An ARGO experiment** changes one setting of ARGO itself: the Optimizer's prompt, the model of an agent, a limit of the supervisor. It is measured by running sessions with the same goal and comparing them with a reference session. Its document `experiments/<NNN-short-name>.md` is written from `docs/templates/experiment.md` before the run: hypothesis, the one change and the decision rule.
 
 ## Pull requests
 
-Taken over from WixQA-RAG; `.github/scripts/check_pr.py` holds the exact rules and the workflow `pr-convention` checks them.
+Taken over from WixQA-RAG and adapted; `.github/scripts/check_pr.py` holds the exact rules and the workflow `pr-convention` checks them.
 
 - Changes reach `main` through pull requests, squash-merged by the owner.
 - Title: Conventional Commits, `type(scope): summary`, type one of `feat`, `fix`, `docs`, `test`, `refactor`, `ci`, `chore`, `exp`.
-- Branch: `<type>/<short-name>` for a change outside any spec, with the type of the title; `NNN-short-name` for a spec, named like its folder under `specs/`.
-- Description: a short note in the shape of `.claude/skills/pr-description/SKILL.md`, ending with the closing lines `Spec:`, `Closes #<n>`, `Run:`, `Compared-With:`, `Judge-Run:` that the type needs: `exp` needs a spec folder, a run id and the run it is compared with; `feat` and `fix` need `Spec:` and `Run:` (`none` allowed); `refactor` and `test` need `Spec:`; `docs`, `ci` and `chore` need none.
-- A run id has the form of WixQA-RAG's: start time in UTC, a hyphen and a name, for example `20261203T154719Z-baseline-k10`.
-- Not taken over: the rule that a change to `uv.lock` needs a run. ARGO's lock pins the orchestrator; WixQA-RAG's lock pins the pipeline.
+- Branch: `<type>/<short-name>`, with the type of the title.
+- Description: a short note in the shape of `.claude/skills/pr-description/SKILL.md`, ending with the closing lines `Experiment:`, `Closes #<n>`, `Run:`, `Compared-With:` that the type needs: `exp` needs `Experiment:` with its document, a run id and the run it is compared with; `feat` and `fix` need `Run:` (`none` when no decision of the agents can change); the other types need none. `Closes #<n>` names the issue the pull request completes.
+- A run id names an ARGO session: start time in UTC, a hyphen and a name, for example `20261219T101500Z-multi-article`, the form of WixQA-RAG's run ids. Its record is the session's LangSmith trace and the WixQA-RAG runs it made.
+- Not taken over from WixQA-RAG: the `Spec:` and `Judge-Run:` lines and spec branches (ARGO has no specs, and a judging is part of a session), and the rule that a change to `uv.lock` needs a run (ARGO's lock pins the orchestrator; WixQA-RAG's lock pins the pipeline).
 - No commit message or description carries a link to a private agent session.
 
 ## CI
@@ -55,11 +59,11 @@ Taken over from WixQA-RAG; `.github/scripts/check_pr.py` holds the exact rules a
 
 ## Roles and cycle
 
-- **Owner** approves specs, limits and paid runs, and merges.
-- **Spec agent** writes the spec and the experiment document.
+- **Owner** approves issues, limits and paid runs, and merges.
+- **Plan agent** writes the issue and, for an ARGO experiment, its document.
 - **Testing agent** writes the tests first; they are red.
 - **Coding agent** writes the implementation until the tests are green.
-- **Code review agent** checks the diff against the spec and this file.
+- **Code review agent** checks the diff against the issue and this file.
 - **DevOps agent** owns CI/CD.
 - **Run agent** starts paid runs by label, after the owner's yes to that one label.
 
@@ -74,7 +78,7 @@ Models and effort of each: `docs/agent-models.md`.
 - Iteration limit: 3 cycles. Chosen as a starting point, no run.
 - Latency limit for adoption: 2.5 seconds. Chosen as a starting point, no run.
 - Acceptance thresholds: a gain of at least 0.01 on the target metric, a drop of at most 0.01 on single-article questions. Chosen as a starting point, no run.
-- No GitHub Spec Kit (owner's decision of 2026-12-14).
+- No specs and no GitHub Spec Kit: work is tracked in issues (owner's decisions of 2026-12-14).
 - The README went to `main` directly; all later changes come through pull requests (owner's decision of 2026-12-14).
 - Language: Python 3.14, as WixQA-RAG; uv with `uv.lock`; pytest; ruff; CI on GitHub Actions.
 - Texts in the repository are in English.
@@ -99,4 +103,4 @@ The owner decides. Answers move to "Decided".
 - **Run** — one execution of the WixQA-RAG pipeline on a question set, recorded under its `evals/runs/`.
 - **Baseline** — the run that WixQA-RAG's `evals/baseline.json` names as current; every candidate is compared with it.
 - **Adopted / rejected** — the supervisor's verdict on a session: a candidate passed the acceptance rule, or none did before a limit was reached.
-- **Judging** — one execution of a judge over the answers of a run; not a run, and named on a `Judge-Run:` line.
+- **Judging** — one execution of a judge over the answers of a run, made by the Judge agent inside a session.

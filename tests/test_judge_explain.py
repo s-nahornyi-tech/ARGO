@@ -300,3 +300,40 @@ def test_a_failing_call_keeps_the_spend_so_far_in_the_state(baseline):
 
 def test_initial_state_has_no_explanations(baseline):
     assert initial_state("goal", TARGET, baseline)["failure_explanations"] == []
+
+
+def test_baseline_run_id_comes_from_the_baseline_the_inner_judge_read(baseline):
+    # A records Judge writes the baseline it read into its update; the state's copy may be empty.
+    class ReadingJudge(StubJudge):
+        def __call__(self, state):
+            update = super().__call__(state)
+            update["current_baseline"] = {**baseline, "run_id": "20261203T154719Z-baseline-k10"}
+            return update
+
+    state = initial_state("Improve multi-article recall", TARGET, baseline)
+    judge, source, _ = judge_with([reply("why")] * 5, inner=ReadingJudge())
+
+    judge(state)
+
+    assert source.calls[0][0] == "20261203T154719Z-baseline-k10"
+
+
+def test_nothing_is_explained_when_the_inner_judge_stops_the_session(baseline):
+    class StoppingJudge:
+        def __call__(self, state):
+            return {"stop_reason": "run is incomplete", "last_node": "judge"}
+
+    state = {
+        **initial_state("Improve multi-article recall", TARGET, baseline),
+        "latest_run_id": "no-such-run",
+        "total_cost_spent": 0.10,
+        "failure_sample": ["q-017", "q-042"],
+    }
+    judge, source, model = judge_with([reply("why")] * 2, inner=StoppingJudge())
+
+    update = judge(state)
+
+    assert source.calls == []
+    assert model.prompts == []
+    assert update["stop_reason"] == "run is incomplete"
+    assert update.get("total_cost_spent", state["total_cost_spent"]) == pytest.approx(0.10)

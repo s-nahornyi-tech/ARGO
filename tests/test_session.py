@@ -32,6 +32,12 @@ TRACING_VARS = ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING_
 def no_tracing_env(monkeypatch):
     for name in TRACING_VARS:
         monkeypatch.delenv(name, raising=False)
+    # langsmith caches what it reads from the environment; each test sets its own
+    langsmith.utils.get_env_var.cache_clear()
+    langsmith.utils.get_tracer_project.cache_clear()
+    yield
+    langsmith.utils.get_env_var.cache_clear()
+    langsmith.utils.get_tracer_project.cache_clear()
 
 
 # --- the session id -------------------------------------------------------------------------
@@ -226,3 +232,39 @@ def test_cli_replay_session_goes_through_run_session(tmp_path, monkeypatch, no_t
     cli.main(["goal", "--wixqa-root", str(tmp_path), "--replay", "some-run", "--name", "replay"])
     assert check_pr.is_run_id(seen["sid"])
     assert seen["sid"].endswith("-replay")
+
+
+def test_trace_is_flushed_before_the_session_returns(baseline, monkeypatch, no_tracing_env):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    client = MagicMock(spec=langsmith.Client)
+    _session(baseline, client)
+    assert client.method_calls[-1][0] == "flush"
+
+
+def test_trace_goes_to_the_agent_named_in_the_environment(baseline, monkeypatch, no_tracing_env):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.delenv("LANGSMITH_PROJECT", raising=False)
+    monkeypatch.delenv("LANGCHAIN_PROJECT", raising=False)
+    monkeypatch.setenv("LANGSMITH_AGENT_ID", "my-github-agent")
+    monkeypatch.setenv("LANGSMITH_AGENT_ENVIRONMENT", "local")
+    client = MagicMock(spec=langsmith.Client)
+    _session(baseline, client)
+    for run in _created(client):
+        assert run["address"]["id"] == "my-github-agent"
+        assert run["address"]["environment"] == "LOCAL"
+
+
+def _env_example() -> dict[str, str]:
+    path = Path(__file__).resolve().parents[1] / ".env.example"
+    pairs = [ln.split("=", 1) for ln in path.read_text().splitlines() if "=" in ln]
+    return {k.strip(): v.strip() for k, v in pairs if not k.lstrip().startswith("#")}
+
+
+def test_env_example_addresses_the_eu_agent_and_holds_no_key():
+    env = _env_example()
+    assert env["LANGSMITH_ENDPOINT"] == "https://eu.api.smith.langchain.com"
+    assert env["LANGSMITH_AGENT_ID"] == "my-github-agent"
+    assert env["LANGSMITH_AGENT_ENVIRONMENT"] == "local"
+    # an agent address and a project in one environment is an error in the SDK
+    assert "LANGSMITH_PROJECT" not in env and "LANGCHAIN_PROJECT" not in env
+    assert env["LANGSMITH_API_KEY"] == ""

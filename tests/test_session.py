@@ -198,3 +198,17 @@ def test_cli_prints_the_session_id(capsys, no_tracing_env, monkeypatch):
     line = next(ln for ln in out.splitlines() if ln.startswith("session "))
     assert check_pr.is_run_id(line.split()[1])
     assert line.split()[1].endswith("-multi-article")
+
+
+def test_trace_tags_a_session_that_fails(baseline, monkeypatch, no_tracing_env):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    client = MagicMock(spec=langsmith.Client)
+    graph = MagicMock()
+    graph.invoke.side_effect = RuntimeError("boom")
+    sid = "20261219T101500Z-multi-article"
+    state = initial_state("Improve multi-article recall", TARGET, baseline)
+    with pytest.raises(RuntimeError):
+        run_session(graph, state, sid, ArgoSettings(), client=client)
+    root_id = next(r["id"] for r in _created(client) if r["name"] == sid)
+    root_end = [u for u in _updated(client) if u["run_id"] == root_id][-1]
+    assert "verdict:error" in root_end["tags"]

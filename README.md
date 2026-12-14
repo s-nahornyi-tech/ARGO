@@ -143,6 +143,13 @@ tests/
   test_graph.py     end-to-end routing with scripted judge results
 ```
 
+## Contributing
+
+`PROJECT.md` holds the project's facts, limits and open decisions. Pull requests follow the
+convention there (Conventional Commits titles and `Spec:` / `Run:` / `Compared-With:` closing
+lines), checked by the `pr-convention` workflow. The agent roles that build this repository live
+in `.claude/agents/`; an experiment is written from `docs/templates/experiment.md` before it runs.
+
 ## Roadmap
 
 - [ ] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.

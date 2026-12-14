@@ -9,6 +9,9 @@ shows every supervisor decision and every agent step. The root run carries the t
 ``target:<metric>`` and, once the supervisor has finished, ``verdict:<decision>``
 (``verdict:error`` when the session ends in an exception).
 
+Where traces go comes from the environment, as ``.env.example`` sets it: the EU endpoint and the
+LangSmith agent ``LANGSMITH_AGENT_ID`` in ``LANGSMITH_AGENT_ENVIRONMENT``.
+
 Nothing is sent unless ``LANGSMITH_TRACING`` (or the older ``LANGCHAIN_TRACING_V2``) is ``true``.
 CI sets neither.
 """
@@ -22,6 +25,7 @@ from typing import Any
 
 from langsmith import Client
 from langsmith.run_helpers import trace, tracing_context
+from langsmith.run_trees import get_cached_client
 
 from argo.graph import recursion_limit
 from argo.settings import ArgoSettings
@@ -100,4 +104,7 @@ def run_session(
                 "iteration_count": final.get("iteration_count"),
             }
         )
+    if enabled:
+        # Tracing exports in the background; a short CLI process would lose the last runs.
+        (client or get_cached_client()).flush()
     return final

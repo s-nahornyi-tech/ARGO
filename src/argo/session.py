@@ -78,33 +78,35 @@ def run_session(
     """
     config = session_config(sid, state["target_metric"], settings)
     enabled = tracing_enabled()
-    with (
-        tracing_context(enabled=enabled, client=client),
-        trace(
-            sid,
-            inputs={"hypothesis": state["hypothesis"], "target_metric": state["target_metric"]},
-            tags=list(config["tags"]),
-            metadata=dict(config["metadata"]),
-            client=client,
-        ) as root,
-    ):
-        try:
-            final = graph.invoke(state, config=config)
-        except BaseException:
-            root.add_tags(["verdict:error"])
-            raise
-        decision = final.get("decision") or "none"
-        root.add_tags([f"verdict:{decision}"])
-        root.end(
-            outputs={
-                "decision": decision,
-                "stop_reason": final.get("stop_reason", ""),
-                "best_run": (final.get("best_run") or {}).get("run_id"),
-                "total_cost_spent": final.get("total_cost_spent"),
-                "iteration_count": final.get("iteration_count"),
-            }
-        )
-    if enabled:
-        # Tracing exports in the background; a short CLI process would lose the last runs.
-        (client or get_cached_client()).flush()
+    try:
+        with (
+            tracing_context(enabled=enabled, client=client),
+            trace(
+                sid,
+                inputs={"hypothesis": state["hypothesis"], "target_metric": state["target_metric"]},
+                tags=list(config["tags"]),
+                metadata=dict(config["metadata"]),
+                client=client,
+            ) as root,
+        ):
+            try:
+                final = graph.invoke(state, config=config)
+            except BaseException:
+                root.add_tags(["verdict:error"])
+                raise
+            decision = final.get("decision") or "none"
+            root.add_tags([f"verdict:{decision}"])
+            root.end(
+                outputs={
+                    "decision": decision,
+                    "stop_reason": final.get("stop_reason", ""),
+                    "best_run": (final.get("best_run") or {}).get("run_id"),
+                    "total_cost_spent": final.get("total_cost_spent"),
+                    "iteration_count": final.get("iteration_count"),
+                }
+            )
+    finally:
+        if enabled:
+            # Tracing exports in the background; a short CLI process would lose the last runs.
+            (client or get_cached_client()).flush()
     return final

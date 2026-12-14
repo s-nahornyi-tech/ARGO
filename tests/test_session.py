@@ -268,3 +268,14 @@ def test_env_example_addresses_the_eu_agent_and_holds_no_key():
     # an agent address and a project in one environment is an error in the SDK
     assert "LANGSMITH_PROJECT" not in env and "LANGCHAIN_PROJECT" not in env
     assert env["LANGSMITH_API_KEY"] == ""
+
+
+def test_trace_of_a_failed_session_is_flushed(baseline, monkeypatch, no_tracing_env):
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    client = MagicMock(spec=langsmith.Client)
+    graph = MagicMock()
+    graph.invoke.side_effect = RuntimeError("boom")
+    state = initial_state("Improve multi-article recall", TARGET, baseline)
+    with pytest.raises(RuntimeError):
+        run_session(graph, state, "20261219T101500Z-x", ArgoSettings(), client=client)
+    assert client.method_calls[-1][0] == "flush"

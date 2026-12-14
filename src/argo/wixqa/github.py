@@ -85,7 +85,7 @@ class GitHubWixQA:
         request: Request | None = None,
         sleep: Callable[[float], None] = time.sleep,
         poll_s: float = 30.0,
-        timeout_s: float = 90 * 60.0,
+        timeout_s: float = 250 * 60.0,  # WixQA-RAG's job "make a run" allows 240 min
     ):
         token = token or os.environ.get("ARGO_WIXQA_TOKEN")
         if not token and request is None:

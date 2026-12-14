@@ -189,6 +189,15 @@ class WixQARunner:
                 cost=s.wixqa_run_budget_usd,
             )
 
+        if result.conclusion == "timed_out":
+            # the run may still be going and spending: stop, and count its whole budget
+            return self._fail(
+                state,
+                f"{label} was still not finished when the wait ended ({result.url}); "
+                f"counted at its budget ${s.wixqa_run_budget_usd:.2f}",
+                ends_session=True,
+                cost=s.wixqa_run_budget_usd,
+            )
         if record is None:
             return self._fail(
                 state,

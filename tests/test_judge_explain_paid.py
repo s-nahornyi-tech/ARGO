@@ -52,19 +52,21 @@ QUESTIONS = [
 
 
 @pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="OPENAI_API_KEY is not set")
-def test_judge_explain_two_questions_under_one_cent():
+def test_judge_explain_two_questions_under_one_cent(capsys):
     settings = ArgoSettings()
     explainer = FailureExplainer(make_judge_model(settings), settings.judge_model, max_questions=2)
 
     result = explainer.explain(QUESTIONS)
 
-    print(
-        f"judge_explain: model={settings.judge_model} questions={len(result.explanations)} "
-        f"input_tokens={result.input_tokens} output_tokens={result.output_tokens} "
-        f"cost_usd={result.cost_usd:.6f}"
-    )
-    for e in result.explanations:
-        print(f"{e['question_id']}: missed={e['missed_article_ids']} :: {e['explanation']}")
+    # Printed past pytest's capture, so that the cost is in the output of a passing run too.
+    with capsys.disabled():
+        print(
+            f"\njudge_explain: model={settings.judge_model} questions={len(result.explanations)} "
+            f"input_tokens={result.input_tokens} output_tokens={result.output_tokens} "
+            f"cost_usd={result.cost_usd:.6f}"
+        )
+        for e in result.explanations:
+            print(f"{e['question_id']}: missed={e['missed_article_ids']} :: {e['explanation']}")
 
     assert [e["question_id"] for e in result.explanations] == ["paid-1", "paid-2"]
     assert all(e["explanation"].strip() for e in result.explanations)

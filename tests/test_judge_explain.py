@@ -8,14 +8,16 @@ from collections.abc import Sequence
 import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
-from pydantic import Field
 
 from argo.agents import StubJudge
 from argo.agents.explain import (
     ExplainingJudge,
     FailedQuestion,
+    MAX_PASSAGE_CHARS,
+    ExplainError,
     FailureExplainer,
     RetrievedPassage,
+    make_judge_model,
 )
 from argo.costs import PRICES_USD_PER_MILLION, call_cost_usd
 from argo.settings import ArgoSettings
@@ -36,18 +38,20 @@ def reply(text: str, tokens_in: int = 1_000, tokens_out: int = 100) -> AIMessage
     )
 
 
-class ScriptedModel(GenericFakeChatModel):
-    """A stand-in model that also keeps the prompts it was given."""
+class ScriptedModel:
+    """A stand-in model: replies in order and keeps the prompts it was given."""
 
-    prompts: list = Field(default_factory=list)
+    def __init__(self, replies: Sequence[AIMessage]):
+        self.model = GenericFakeChatModel(messages=iter(list(replies)))
+        self.prompts: list = []
 
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+    def invoke(self, messages):
         self.prompts.append(messages)
-        return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+        return self.model.invoke(messages)
 
 
 def scripted(replies: Sequence[AIMessage]) -> ScriptedModel:
-    return ScriptedModel(messages=iter(list(replies)), prompts=[])
+    return ScriptedModel(replies)
 
 
 def question(qid: str, gold: Sequence[str], retrieved: Sequence[str]) -> FailedQuestion:
@@ -94,11 +98,22 @@ def test_settings_carry_the_judge_model_and_question_limit():
     s = ArgoSettings()
     assert s.judge_model == MODEL
     assert s.judge_explain_max_questions == 5
+    assert s.judge_explain_max_output_tokens == 300
+
+
+def test_real_model_bounds_the_output_of_each_call(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-key")
+    s = ArgoSettings()
+    model = make_judge_model(s)
+    assert model.model_name == MODEL
+    assert model.max_tokens == s.judge_explain_max_output_tokens
 
 
 def test_settings_reject_negative_question_limit():
     with pytest.raises(ValueError):
         ArgoSettings(judge_explain_max_questions=-1)
+    with pytest.raises(ValueError):
+        ArgoSettings(judge_explain_max_output_tokens=0)
 
 
 # --- explainer --------------------------------------------------------------------------
@@ -166,10 +181,30 @@ def test_limit_zero_calls_no_model_and_costs_nothing():
     assert result.skipped_question_ids == ["q-1"]
 
 
-def test_a_reply_without_token_usage_is_an_error():
-    model = scripted([AIMessage(content="why")])
-    with pytest.raises(ValueError):
-        FailureExplainer(model, MODEL, max_questions=5).explain([question("q-1", ["a"], [])])
+def test_a_reply_without_token_usage_is_an_error_that_keeps_earlier_spend():
+    model = scripted([reply("first", 1_000, 100), AIMessage(content="no usage")])
+    with pytest.raises(ExplainError) as caught:
+        FailureExplainer(model, MODEL, max_questions=5).explain(
+            [question("q-1", ["a"], []), question("q-2", ["b"], [])]
+        )
+    partial = caught.value.partial
+    assert [e["question_id"] for e in partial.explanations] == ["q-1"]
+    assert partial.cost_usd == pytest.approx((1_000 * 0.10 + 100 * 0.50) / 1e6)
+    assert isinstance(caught.value.__cause__, ValueError)
+
+
+def test_long_passages_are_cut_in_the_prompt():
+    long = FailedQuestion(
+        question_id="q-1",
+        question="q?",
+        gold_article_ids=("a",),
+        retrieved=(RetrievedPassage(article_id="r", title="t", text="w" * 10_000),),
+    )
+    model = scripted([reply("why")])
+    FailureExplainer(model, MODEL, max_questions=5).explain([long])
+    prompt = "\n".join(str(m.content) for m in model.prompts[0])
+    assert "w" * MAX_PASSAGE_CHARS in prompt
+    assert "w" * (MAX_PASSAGE_CHARS + 1) not in prompt
 
 
 # --- the Judge with explanations --------------------------------------------------------
@@ -236,6 +271,31 @@ def test_no_failed_questions_means_no_model_call(baseline):
     assert model.prompts == []
     assert update["failure_explanations"] == []
     assert update["total_cost_spent"] == pytest.approx(0.25)
+
+
+def test_a_failing_call_keeps_the_spend_so_far_in_the_state(baseline):
+    state = {
+        **initial_state("Improve multi-article recall", TARGET, baseline),
+        "latest_run_id": "run-01-k20",
+        "total_cost_spent": 0.20,
+    }
+
+    class LosingJudge(StubJudge):
+        def __call__(self, state):
+            update = super().__call__(state)
+            update["metrics_history"][0]["failed_question_ids"] = ["q-5", "q-6"]
+            return update
+
+    judge, _, _ = judge_with(
+        [reply("why", 1_000, 100), AIMessage(content="no usage")], inner=LosingJudge()
+    )
+
+    update = judge(state)
+
+    first_call = (1_000 * 0.10 + 100 * 0.50) / 1e6
+    assert update["total_cost_spent"] == pytest.approx(0.20 + 0.05 + first_call)
+    assert [e["question_id"] for e in update["failure_explanations"]] == ["q-5"]
+    assert "failed" in update["messages"][-1].content
 
 
 def test_initial_state_has_no_explanations(baseline):

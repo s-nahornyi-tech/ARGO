@@ -6,6 +6,7 @@ supervisor knows what just happened.
 """
 
 from argo.agents.base import Agent, Team
+from argo.agents.runner import WixQARunner
 from argo.agents.stubs import StubJudge, StubOptimizer, StubRunner, stub_team
 
-__all__ = ["Agent", "StubJudge", "StubOptimizer", "StubRunner", "Team", "stub_team"]
+__all__ = ["Agent", "StubJudge", "StubOptimizer", "StubRunner", "Team", "WixQARunner", "stub_team"]

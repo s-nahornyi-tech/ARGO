@@ -52,6 +52,17 @@ def make_supervisor(settings: ArgoSettings):
         if last == "optimizer":
             return _route("runner", f"Run candidate {state['active_config_path']}.")
 
+        if last == "runner" and state.get("run_failure"):
+            failure = state["run_failure"]
+            if failure["ends_session"]:
+                return _finish(state, "rejected", failure["reason"])
+            reason = stop_reason(state, settings)
+            if reason:
+                return _finish(state, "rejected", reason)
+            return _route(
+                "optimizer", f"Cycle ended without a run: {failure['reason']}. Propose another."
+            )
+
         if last == "runner":
             return _route("judge", f"Judge run {state['latest_run_id']} against the baseline.")
 

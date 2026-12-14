@@ -19,9 +19,10 @@ def can_afford_next_cycle(state: EvaluationState, settings: ArgoSettings) -> boo
 
 
 def can_afford_wixqa_run(state: EvaluationState, settings: ArgoSettings) -> bool:
-    """True if what is left of the cap covers WixQA-RAG's whole budget of one run."""
+    """True if what is left of the cap covers WixQA-RAG's whole budget of one run and the
+    Judge's explanation reserve that follows it (issue #21)."""
     left = settings.cost_cap_usd - state["total_cost_spent"]
-    return left + 1e-9 >= settings.wixqa_run_budget_usd
+    return left + 1e-9 >= settings.wixqa_run_budget_usd + settings.judge_explain_reserve_usd
 
 
 def iterations_exhausted(state: EvaluationState, settings: ArgoSettings) -> bool:

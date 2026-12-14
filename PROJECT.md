@@ -103,6 +103,7 @@ Models and effort of each: `docs/agent-models.md`.
 - Where the Runner starts WixQA-RAG runs (owner's decision of 2026-12-14, issue #3): through WixQA-RAG's labels `run:<name>` on GitHub Actions. The Runner prepares a WixQA-RAG branch with the config and its entry in `runs.json`, the owner says yes to each label, and the Runner reads the recorded run from that branch. No WixQA-RAG run starts on a local machine.
 - Cost cap against WixQA-RAG's budgets (owner's decision of 2026-12-14, issue #4): the cap stays 1.50 US dollars per session, and a session makes no judging. Goals are on retrieval metrics from `summary.json`; a judging of answer quality is a separate step the owner starts in WixQA-RAG.
 - What the Optimizer may propose (owner's decision of 2026-12-14, issue #5): one parameter of a WixQA-RAG pipeline config per cycle. No code patches.
+- Reserving the Judge's explanations (owner's decision of 2026-12-14, issue #21): one judging spends at most 0.01 US dollar on explanations (chosen as a starting point, no run). The Runner starts a run only when the rest of the cap covers WixQA-RAG's run budget plus this reserve, and the Judge makes no call whose worst cost would cross the reserve or the cap.
 
 ### Open
 

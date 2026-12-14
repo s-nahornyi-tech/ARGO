@@ -117,7 +117,8 @@ class WixQARunner:
             return self._fail(
                 state,
                 f"${left:.2f} left of the ${s.cost_cap_usd:.2f} cap does not cover "
-                f"WixQA-RAG's run budget of ${s.wixqa_run_budget_usd:.2f}",
+                f"WixQA-RAG's run budget of ${s.wixqa_run_budget_usd:.2f} plus the Judge's "
+                f"explanation reserve of ${s.judge_explain_reserve_usd:.2f}",
                 ends_session=True,
             )
 

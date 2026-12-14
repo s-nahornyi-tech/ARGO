@@ -17,7 +17,7 @@ SAMPLE = Path(__file__).parent / "data" / "optimizer_failure_sample.json"
 
 
 @pytest.mark.paid
-def test_optimizer_one_real_proposal_with_cost_recorded():
+def test_optimizer_one_real_proposal_with_cost_recorded(capsys):
     sample = json.loads(SAMPLE.read_text())
     settings = ArgoSettings()
     agent = make_optimizer(settings, baseline_config=sample["baseline_config"])
@@ -34,9 +34,10 @@ def test_optimizer_one_real_proposal_with_cost_recorded():
     update = agent(state)
     record = update["proposals"][0]
     cost = update["total_cost_spent"]
-    print(f"optimizer proposal: {json.dumps(record)}")
-    print(f"optimizer candidate: {json.dumps(update['candidate'])}")
-    print(f"optimizer cost_usd: {cost:.6f}")
+    with capsys.disabled():  # shown in the acceptance log even when the test passes
+        print(f"\noptimizer proposal: {json.dumps(record)}")
+        print(f"optimizer candidate: {json.dumps(update['candidate'])}")
+        print(f"optimizer cost_usd: {cost:.6f}")
 
     assert 0 < cost < settings.cost_cap_usd
     assert update["iteration_count"] == 1

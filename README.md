@@ -103,8 +103,12 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
   least `min_improvement`, no guarded metric (by default
   `single_article_gold_found`) drops more than `max_regression`, and latency
   stays within `max_latency_s`.
-- **Traceability.** Set the LangSmith variables in `.env` (see `.env.example`)
-  and every graph run is traced as `argo-optimization`. A trace showing the
+- **Traceability.** Every session gets an id, its start time in UTC and a short
+  name, for example `20261219T101500Z-multi-article`, the form of `Run:` in a
+  pull request. With the LangSmith variables set in `.env` (see `.env.example`),
+  the session is traced under that id, tagged `target:<metric>` and
+  `verdict:<decision>`, with every supervisor decision and agent step inside.
+  Without `LANGSMITH_TRACING=true` nothing is sent. A trace showing the
   supervisor reject one hypothesis and adopt the next will be linked here.
 
 ## Quick start

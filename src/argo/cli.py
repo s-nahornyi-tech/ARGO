@@ -7,7 +7,8 @@ import json
 from pathlib import Path
 
 from argo.agents import stub_team
-from argo.graph import build_graph, recursion_limit
+from argo.graph import build_graph
+from argo.session import run_session, session_id
 from argo.settings import ArgoSettings
 from argo.state import initial_state
 
@@ -20,6 +21,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cost-cap", type=float, default=1.50)
     p.add_argument("--max-iterations", type=int, default=3)
     p.add_argument("--max-latency", type=float, default=2.5)
+    p.add_argument(
+        "--name",
+        help="short name of the session id (default: the target metric)",
+    )
     args = p.parse_args(argv)
 
     settings = ArgoSettings(
@@ -32,14 +37,11 @@ def main(argv: list[str] | None = None) -> int:
             f"baseline file not found: {args.baseline} (run from the repo root or pass --baseline)"
         )
     baseline = json.loads(args.baseline.read_text())
+    sid = session_id(args.name or args.target_metric)
+    print(f"session {sid}")
     graph = build_graph(stub_team(), settings)
-    final = graph.invoke(
-        initial_state(args.hypothesis, args.target_metric, baseline),
-        config={
-            "recursion_limit": recursion_limit(settings),
-            "run_name": "argo-optimization",
-            "tags": ["argo", args.target_metric],
-        },
+    final = run_session(
+        graph, initial_state(args.hypothesis, args.target_metric, baseline), sid, settings
     )
     for m in final["messages"]:
         print(f"[{getattr(m, 'name', None) or m.type}] {m.content}")

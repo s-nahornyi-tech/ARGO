@@ -20,7 +20,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from argo.agents.base import Agent
-from argo.costs import call_cost_usd
+from argo.costs import call_cost_usd, max_call_cost_usd
 from argo.settings import ArgoSettings
 from argo.state import EvaluationState, FailureExplanation
 
@@ -114,20 +114,54 @@ def build_prompt(q: FailedQuestion) -> list[SystemMessage | HumanMessage]:
 class FailureExplainer:
     """Asks the model for one explanation per failed question, at most ``max_questions``."""
 
-    def __init__(self, model: BaseChatModel, model_name: str, max_questions: int):
+    def __init__(
+        self,
+        model: BaseChatModel,
+        model_name: str,
+        max_questions: int,
+        max_output_tokens: int = ArgoSettings.judge_explain_max_output_tokens,
+    ):
         if max_questions < 0:
             raise ValueError("max_questions must be non-negative")
         self.model = model
         self.model_name = model_name
         self.max_questions = max_questions
+        self.max_output_tokens = max_output_tokens
 
-    def explain(self, failures: Sequence[FailedQuestion]) -> ExplainResult:
+    @classmethod
+    def from_settings(cls, model: BaseChatModel, settings: ArgoSettings) -> FailureExplainer:
+        """An explainer whose worst-cost bound uses the same output limit as the real model."""
+        return cls(
+            model,
+            settings.judge_model,
+            settings.judge_explain_max_questions,
+            settings.judge_explain_max_output_tokens,
+        )
+
+    def explain(
+        self, failures: Sequence[FailedQuestion], budget_usd: float | None = None
+    ) -> ExplainResult:
+        """Explain up to ``max_questions`` failures.
+
+        With ``budget_usd``, no call is made whose worst cost (``max_call_cost_usd``) would take
+        this explaining past the budget; that question and the rest are listed as skipped.
+        """
+        chosen = list(failures[: self.max_questions])
         result = ExplainResult(
             skipped_question_ids=[q.question_id for q in failures[self.max_questions :]]
         )
-        for q in failures[: self.max_questions]:
+        for i, q in enumerate(chosen):
+            prompt = build_prompt(q)
+            if budget_usd is not None:
+                chars = sum(len(str(m.content)) for m in prompt)
+                worst = max_call_cost_usd(self.model_name, chars, self.max_output_tokens)
+                if result.cost_usd + worst > budget_usd + 1e-12:
+                    result.skipped_question_ids = [
+                        x.question_id for x in chosen[i:]
+                    ] + result.skipped_question_ids
+                    break
             try:
-                reply = self.model.invoke(build_prompt(q))
+                reply = self.model.invoke(prompt)
                 if not isinstance(reply, AIMessage):
                     raise TypeError(f"the model returned {type(reply).__name__}, not AIMessage")
                 cost = call_cost_usd(self.model_name, reply)
@@ -157,10 +191,17 @@ class ExplainingJudge:
     explained and nothing is spent.
     """
 
-    def __init__(self, judge: Agent, explainer: FailureExplainer, source: FailureSource):
+    def __init__(
+        self,
+        judge: Agent,
+        explainer: FailureExplainer,
+        source: FailureSource,
+        settings: ArgoSettings,
+    ):
         self.judge = judge
         self.explainer = explainer
         self.source = source
+        self.settings = settings  # the session's: its cap and reserve bound the explanations
 
     def __call__(self, state: EvaluationState) -> dict[str, Any]:
         update = dict(self.judge(state))
@@ -178,9 +219,13 @@ class ExplainingJudge:
 
         wanted = failed[: self.explainer.max_questions]
         failures = self.source.failed_questions(run_id, wanted) if wanted else []
+        spent_before = update.get("total_cost_spent", state["total_cost_spent"])
+        left = self.settings.cost_cap_usd - spent_before
+        budget = max(0.0, min(self.settings.judge_explain_reserve_usd, left))
         error = ""
+        stopped_by = "the reserve" if budget < left else "the cost cap"
         try:
-            result = self.explainer.explain(failures)
+            result = self.explainer.explain(failures, budget_usd=budget)
         except ExplainError as exc:
             # Spend so far still reaches the state; the session goes on without the rest.
             result, error = exc.partial, str(exc)
@@ -190,8 +235,7 @@ class ExplainingJudge:
             ] + result.skipped_question_ids
         result.skipped_question_ids = failed[len(wanted) :] + result.skipped_question_ids
 
-        spent = update.get("total_cost_spent", state["total_cost_spent"])
-        update["total_cost_spent"] = spent + result.cost_usd
+        update["total_cost_spent"] = spent_before + result.cost_usd
         if run is not None:
             run["cost_usd"] = run["cost_usd"] + result.cost_usd
             update["metrics_history"] = [*history[:-1], run]
@@ -204,7 +248,10 @@ class ExplainingJudge:
         if error:
             note += f"; a call failed ({error}), its cost is unknown and not counted"
         elif result.skipped_question_ids:
-            note += f"; {len(result.skipped_question_ids)} over the limit not explained"
+            note += (
+                f"; {len(result.skipped_question_ids)} not explained "
+                f"(question limit, or {stopped_by})"
+            )
         update["messages"] = [
             *update.get("messages", []),
             AIMessage(content=note + ".", name="judge"),

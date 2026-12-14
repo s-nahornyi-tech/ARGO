@@ -27,3 +27,15 @@ def call_cost_usd(model: str, message: AIMessage) -> float:
         raise ValueError(f"the reply of {model!r} carries no usage_metadata")
     price_in, price_out = PRICES_USD_PER_MILLION[model]
     return (usage["input_tokens"] * price_in + usage["output_tokens"] * price_out) / 1e6
+
+
+def max_call_cost_usd(model: str, prompt_chars: int, max_output_tokens: int) -> float:
+    """Upper bound of one call's cost before it is made.
+
+    A token holds at least one character, so the prompt's characters bound its input tokens;
+    the output is bounded by the call's output-token limit.
+    """
+    if model not in PRICES_USD_PER_MILLION:
+        raise ValueError(f"no price for model {model!r}")
+    price_in, price_out = PRICES_USD_PER_MILLION[model]
+    return (prompt_chars * price_in + max_output_tokens * price_out) / 1e6

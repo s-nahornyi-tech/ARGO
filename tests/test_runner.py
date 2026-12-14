@@ -104,11 +104,23 @@ def test_a_budget_that_does_not_cover_a_run_starts_nothing():
     assert "1.00" in update["run_failure"]["reason"]
 
 
-def test_a_budget_that_just_covers_a_run_starts_it():
+def test_a_budget_that_just_covers_a_run_and_the_explanation_reserve_starts_it():
+    # 1.01 left: WixQA-RAG's run budget 1.00 plus the Judge's explanation reserve 0.01 (#21)
     repo = FakeWixQA(on_label={LABEL: (recorded_run(RUN_ID, spent=0.07, latency=1.8), "success")})
     runner, repo, _ = make(repo)
-    update = runner(state_with(TOP_K_20, spent=0.50))
+    update = runner(state_with(TOP_K_20, spent=0.49))
     assert update["run_failure"] is None
+
+
+def test_a_budget_that_covers_the_run_but_not_the_explanation_reserve_starts_nothing():
+    # 1.00 left covers the run budget, not the Judge's explanation reserve after it (#21)
+    runner, repo, approver = make()
+    update = runner(state_with(TOP_K_20, spent=0.50))
+
+    assert repo.events == []
+    assert approver.asked == []
+    assert update["run_failure"]["ends_session"] is True
+    assert "0.01" in update["run_failure"]["reason"]
 
 
 def test_an_incomplete_run_ends_the_cycle_with_its_reason_and_its_real_cost():

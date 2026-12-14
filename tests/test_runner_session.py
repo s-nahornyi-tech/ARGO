@@ -71,7 +71,11 @@ def test_the_cost_of_a_failed_run_counts_against_the_cap(baseline):
     assert "cost cap" in final["stop_reason"]
 
 
-@pytest.mark.parametrize(("spent", "ok"), [(0.0, True), (0.50, True), (0.51, False), (1.5, False)])
+# The rest of the cap must cover WixQA-RAG's run budget (1.00) and the Judge's explanation
+# reserve (0.01), issue #21.
+@pytest.mark.parametrize(
+    ("spent", "ok"), [(0.0, True), (0.49, True), (0.50, False), (0.51, False), (1.5, False)]
+)
 def test_can_afford_wixqa_run(spent, ok, baseline):
     state = initial_state("h", TARGET, baseline)
     state["total_cost_spent"] = spent
@@ -80,6 +84,7 @@ def test_can_afford_wixqa_run(spent, ok, baseline):
 
 def test_settings_carry_wixqa_runs_budget():
     assert ArgoSettings().wixqa_run_budget_usd == pytest.approx(1.00)
+    assert ArgoSettings().judge_explain_reserve_usd == pytest.approx(0.01)
 
 
 REQUEST = RunRequest(

@@ -214,7 +214,7 @@ def judge_with(replies, max_questions=5, inner=None):
     source = RecordingSource()
     model = scripted(replies)
     judge = ExplainingJudge(
-        inner or StubJudge(), FailureExplainer(model, MODEL, max_questions), source
+        inner or StubJudge(), FailureExplainer(model, MODEL, max_questions), source, ArgoSettings()
     )
     return judge, source, model
 
@@ -337,3 +337,124 @@ def test_nothing_is_explained_when_the_inner_judge_stops_the_session(baseline):
     assert model.prompts == []
     assert update["stop_reason"] == "run is incomplete"
     assert update.get("total_cost_spent", state["total_cost_spent"]) == pytest.approx(0.10)
+
+
+# --- the explanation reserve, issue #21 --------------------------------------------------
+
+
+def test_worst_cost_of_a_call_counts_prompt_characters_and_the_output_limit():
+    from argo.costs import max_call_cost_usd
+
+    assert max_call_cost_usd(MODEL, 10_000, 300) == pytest.approx(
+        (10_000 * 0.10 + 300 * 0.50) / 1e6
+    )
+    with pytest.raises(ValueError):
+        max_call_cost_usd("no-such-model", 1, 1)
+
+
+def test_explainer_stops_before_a_call_whose_worst_cost_would_cross_the_budget():
+    questions = [question(f"q-{i}", ["a"], ["r"]) for i in range(3)]
+    chars = prompt_chars(questions[0])
+    # each reply uses its whole worst case: input tokens = prompt characters, full output
+    model = scripted([reply(t, chars, 300) for t in ("one", "two", "three")])
+    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
+    one_call = max_call_cost_usd_for(explainer, questions[0])
+
+    result = explainer.explain(questions, budget_usd=one_call * 1.5)
+
+    assert len(model.prompts) == 1
+    assert [e["question_id"] for e in result.explanations] == ["q-0"]
+    assert result.skipped_question_ids == ["q-1", "q-2"]
+    assert result.cost_usd <= one_call * 1.5
+
+
+def test_explainer_without_budget_for_one_call_calls_nothing():
+    model = scripted([])
+    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
+    result = explainer.explain([question("q-1", ["a"], ["r"])], budget_usd=0.0)
+    assert model.prompts == []
+    assert result.skipped_question_ids == ["q-1"]
+
+
+def prompt_chars(q):
+    from argo.agents.explain import build_prompt
+
+    return sum(len(str(m.content)) for m in build_prompt(q))
+
+
+def max_call_cost_usd_for(explainer, q):
+    from argo.costs import max_call_cost_usd
+
+    return max_call_cost_usd(MODEL, prompt_chars(q), explainer.max_output_tokens)
+
+
+def test_judge_spends_at_most_the_reserve_and_what_is_left_of_the_cap(baseline):
+    class LosingJudge(StubJudge):
+        def __call__(self, state):
+            update = super().__call__(state)
+            update["metrics_history"][0]["failed_question_ids"] = ["q-5", "q-6", "q-7"]
+            return update
+
+    settings = ArgoSettings(cost_cap_usd=1.50, judge_explain_reserve_usd=0.01)
+    source = RecordingSource()
+    chars = prompt_chars(source_question("q-5"))
+    model = scripted([reply("why", chars, 300)] * 3)
+    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
+    judge = ExplainingJudge(LosingJudge(cost_per_judgement=0.0), explainer, source, settings)
+    one_call = max_call_cost_usd_for(explainer, source_question("q-5"))
+
+    # what is left of the cap after the inner judge covers one call only
+    state = {
+        **initial_state("Improve multi-article recall", TARGET, baseline),
+        "latest_run_id": "run-01-k20",
+        "total_cost_spent": 1.50 - one_call * 1.5,
+    }
+    update = judge(state)
+
+    assert len(model.prompts) == 1
+    assert update["total_cost_spent"] <= settings.cost_cap_usd
+
+
+def source_question(qid):
+    return RecordingSource().failed_questions("r", [qid])[0]
+
+
+def test_settings_reject_a_negative_reserve():
+    with pytest.raises(ValueError):
+        ArgoSettings(judge_explain_reserve_usd=-0.01)
+
+
+def test_judge_spends_at_most_the_reserve_when_the_cap_leaves_more(baseline):
+    class LosingJudge(StubJudge):
+        def __call__(self, state):
+            update = super().__call__(state)
+            update["metrics_history"][0]["failed_question_ids"] = ["q-5", "q-6", "q-7"]
+            return update
+
+    chars = prompt_chars(source_question("q-5"))
+    model = scripted([reply("why", chars, 300)] * 3)
+    explainer = FailureExplainer(model, MODEL, max_questions=5, max_output_tokens=300)
+    one_call = max_call_cost_usd_for(explainer, source_question("q-5"))
+    # the reserve covers one call; the cap leaves plenty
+    settings = ArgoSettings(cost_cap_usd=1.50, judge_explain_reserve_usd=one_call * 1.5)
+    judge = ExplainingJudge(
+        LosingJudge(cost_per_judgement=0.0), explainer, RecordingSource(), settings
+    )
+    state = {
+        **initial_state("Improve multi-article recall", TARGET, baseline),
+        "latest_run_id": "run-01-k20",
+        "total_cost_spent": 0.10,
+    }
+
+    update = judge(state)
+
+    assert len(model.prompts) == 1
+    assert update["total_cost_spent"] - 0.10 <= settings.judge_explain_reserve_usd
+
+
+def test_explainer_from_settings_takes_the_output_limit_of_the_real_model():
+    s = ArgoSettings(judge_explain_max_questions=2, judge_explain_max_output_tokens=123)
+    explainer = FailureExplainer.from_settings(scripted([]), s)
+    assert explainer.model_name == s.judge_model
+    assert explainer.max_questions == 2
+    assert explainer.max_output_tokens == 123

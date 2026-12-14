@@ -2,7 +2,7 @@
 
 The single source of project facts for agents. The owner may revise it; a change is a pull request that the owner approves.
 
-Stack: LangGraph for the graph and its state, `langchain-core` for messages; the chat-model package of a provider is added once the owner chooses one (Open, 2).
+Stack: Python 3.14; LangGraph for the graph and its state; LangChain with `langchain-openai` for the agents' models (`langchain-core` for messages and interfaces).
 
 ## Goal
 
@@ -81,6 +81,7 @@ Models and effort of each: `docs/agent-models.md`.
 - No specs and no GitHub Spec Kit: work is tracked in issues (owner's decisions of 2026-12-14).
 - The README went to `main` directly; all later changes come through pull requests (owner's decision of 2026-12-14).
 - Language: Python 3.14, as WixQA-RAG; uv with `uv.lock`; pytest; ruff; CI on GitHub Actions.
+- Model provider of ARGO's agents: OpenAI, through LangChain's `langchain-openai` (owner's decision of 2026-12-14). The key is the secret `OPENAI_API_KEY`, as in WixQA-RAG. The model of each agent is still open.
 - Texts in the repository are in English.
 
 ### Open
@@ -90,7 +91,7 @@ The owner decides. Answers move to "Decided".
 | # | Decision | Why it matters |
 |---|---|---|
 | 1 | Where the Runner starts WixQA-RAG runs: on a local checkout, or through WixQA-RAG's `run:<name>` labels on GitHub Actions | WixQA-RAG decided on 2026-11-24 that every command that calls the provider runs on GitHub Actions; a local run would break that rule |
-| 2 | Model provider and model for ARGO's own agents (judge reflection, optimizer) | Cost per cycle, and which secret `acceptance` needs |
+| 2 | The OpenAI model of each of ARGO's own agents (judge reflection, optimizer) | Cost per cycle |
 | 3 | Cost cap against WixQA-RAG's budgets: one judging there may spend up to 2.00 US dollars, above ARGO's cap of 1.50 | With the cap as it is, the Judge cannot run a full judging |
 | 4 | What the Optimizer may propose: config changes only, or also patches to WixQA-RAG's `src/` | A patch is no longer "one parameter" and needs review in WixQA-RAG |
 | 5 | The exact schema of `evals/baseline.json` and of a run's `summary.json` that the Judge reads | The example under `examples/` uses assumed keys |

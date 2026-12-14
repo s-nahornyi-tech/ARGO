@@ -156,5 +156,5 @@ written from `docs/templates/experiment.md` before it runs.
 - [ ] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
 - [ ] Experiment Runner: write configs and call the WixQA-RAG CLI via subprocess, parse cost and latency.
 - [ ] Judge: call `evals/judges/`, compute per-category Δ vs baseline, sample regressions.
-- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output.
+- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output, through `langchain-openai`.
 - [ ] LangSmith trace link and graph screenshot in this README.

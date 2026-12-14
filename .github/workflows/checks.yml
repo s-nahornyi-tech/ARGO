@@ -1,0 +1,127 @@
+# The checks that start by themselves: lint, format, and the tests that call no model provider.
+# This workflow receives no secret. Taken over from WixQA-RAG.
+#
+# Every action is pinned to a full commit, and the environment is installed from uv.lock.
+
+name: checks
+
+# No paths or paths-ignore filter here: the check "lint, format, tests" has to report a result for
+# every pull request, so that the owner can make it required for main. Which files skip the tests
+# is decided inside the workflow, by .github/scripts/tests-needed.sh.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Which files the pull request changes, and whether the tests have to run for them. The rule
+  # and the list of paths that no test reads live in .github/scripts/tests-needed.sh: the tests
+  # are skipped only when every changed file lies on that list, and a push to main runs them all.
+  changes:
+    name: changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.decide.outputs.tests }}
+      reason: ${{ steps.decide.outputs.reason }}
+      files: ${{ steps.decide.outputs.files }}
+
+    steps:
+      # The whole history: git diff needs the merge base of the pull request's base and head.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The commits come from the event through the environment, never written into the command.
+      - name: List the changed files and decide whether the tests run
+        id: decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${EVENT_NAME}" = pull_request ]; then
+            bash .github/scripts/tests-needed.sh pull_request "${BASE_SHA}" "${HEAD_SHA}"
+          else
+            bash .github/scripts/tests-needed.sh "${EVENT_NAME}"
+          fi
+
+  # It always reports a result: lint and format run every time, and only the tests are left out
+  # when the job "changed files" decided tests=false. Anything else, including a failure of that
+  # job, leaves its output empty, and then the tests run.
+  checks:
+    name: lint, format, tests
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Python version comes from .python-version.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Whether the tests run, and why
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          TESTS: ${{ needs.changes.outputs.tests }}
+          REASON: ${{ needs.changes.outputs.reason }}
+          FILES: ${{ needs.changes.outputs.files }}
+        run: |
+          if [ -n "${FILES}" ]; then
+            echo "Changed files of the pull request, against the list of paths that no test reads:"
+            printf '%s\n' "${FILES}"
+          fi
+          if [ "${TESTS}" = false ]; then
+            echo "Tests: skipped. ${REASON}"
+          elif [ "${CHANGES_RESULT}" != success ]; then
+            echo "Tests: run. The job \"changed files\" did not succeed (${CHANGES_RESULT}), so every test runs."
+          else
+            echo "Tests: run. ${REASON}"
+          fi
+
+      - name: Install from the lock file
+        id: install
+        run: uv sync --locked
+
+      # Lint, format and tests each run whenever the installation worked, so that one run shows
+      # the result of all three.
+      - name: Lint (ruff check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff check --output-format=github .
+
+      - name: Format (ruff format --check)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: uv run ruff format --check .
+
+      # Every test that calls no model provider. The tests marked "paid" run only for the label
+      # acceptance:paid, in the workflow "acceptance".
+      - name: Tests
+        id: tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && needs.changes.outputs.tests != 'false' }}
+        run: uv run pytest -m "not paid"
+
+      - name: No file added or changed by the tests
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        run: bash .github/scripts/check-worktree.sh

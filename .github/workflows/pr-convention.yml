@@ -1,0 +1,59 @@
+# The check of a pull request's title, branch name and closing lines of its description, against
+# PROJECT.md, "Pull requests". Pull requests are squash-merged, so the title becomes the first
+# line of the commit on main and the description its body; this check catches a wrong one before
+# the merge. The rules live in .github/scripts/check_pr.py.
+#
+# A workflow of its own, not a job in checks.yml: this check also has to run when a person edits
+# the title or the description ("edited"), and the tests must not run again for that.
+#
+# It runs for pull requests only, never on a push to main, and receives no secret.
+
+name: pr-convention
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A newer event of the same pull request replaces a check that is still running.
+concurrency:
+  group: pr-convention-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pr-convention:
+    # A stable name: the owner can make this check required for main under this name.
+    name: pr-convention
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      # The checkout is needed for one rule: the experiment document that an exp pull request
+      # names on its line Experiment: exists.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Python version comes from .python-version.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      # The title, the branch name and the description are typed by a person. They reach the
+      # script through the environment only, never written into the command, so that no text in
+      # them can run as a command. The script needs the standard library only, so the project is
+      # not installed.
+      - name: Check the title, the branch name and the description
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: uv run --no-project python .github/scripts/check_pr.py

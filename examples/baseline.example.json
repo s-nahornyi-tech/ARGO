@@ -1,0 +1,14 @@
+{
+  "_note": "Illustrative numbers only. Point --baseline at WixQA-RAG's evals/baseline.json once its exact schema is mapped.",
+  "tag": "baseline",
+  "label": "Baseline (10 passages)",
+  "dataset": "golden-001",
+  "config_path": "evals/configs/baseline.json",
+  "metrics": {
+    "multi_article_gold_found": 0.39,
+    "single_article_gold_found": 0.82,
+    "no_answer_rate": 0.06,
+    "latency_p50_s": 1.9
+  },
+  "failed_question_ids": ["q-017", "q-042", "q-088", "q-131", "q-176"]
+}

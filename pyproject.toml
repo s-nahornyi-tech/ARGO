@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "argo"
+version = "0.1.0"
+description = "ARGO: Autonomous RAG Graph Optimizer, a LangGraph supervisor team that evaluates and improves a RAG pipeline."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=1.0",
+    "langchain-core>=1.0",
+    "langchain-openai>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+argo = "argo.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/argo"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = ["--strict-markers"]
+markers = [
+    "paid: calls a model provider and spends money; runs only for the label acceptance:paid",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["*.md"]

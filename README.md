@@ -36,7 +36,7 @@ happens next.
 
 | Agent | Responsibility | Tools (planned) |
 |---|---|---|
-| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code. |
+| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code, no model. |
 | **Experiment Runner** | Writes a config to `evals/configs/`, runs `python -m wixqa_rag run ...` on `golden-001`, stores output in `evals/runs/`, records cost and latency. | Project CLI, JSON config editing. |
 | **RAG Judge & Metric Evaluator** | Runs the calibrated judge from `evals/judges/`, compares against the `baseline` tag, breaks results down by single- vs multi-article, tracks "No answer" and hallucination, and samples questions the baseline passed but the new run failed. | Judge CLI, baseline file. |
 | **Prompt & Arch Optimizer** | Reflects on the failing questions and proposes the next change: generator prompt, chunking, RRF weights, `k`, reranking, or a patch to `src/`. | LLM reflection. |
@@ -109,13 +109,15 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
 
 ## Quick start
 
+[uv](https://docs.astral.sh/uv/) manages the environment; `uv.lock` is the lock file and
+`.python-version` names the Python version.
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q
+uv sync --locked
+uv run pytest -q
 
 # end-to-end dry run with stub agents and an example baseline
-argo "Improve multi-article recall without exceeding 2.5s latency"
+uv run argo "Improve multi-article recall without exceeding 2.5s latency"
 ```
 
 The CLI exits with 0 when a config is adopted and 1 when the loop stops
@@ -141,10 +143,18 @@ tests/
   test_graph.py     end-to-end routing with scripted judge results
 ```
 
+## Contributing
+
+`PROJECT.md` holds the project's facts, limits and open decisions. Pull requests follow the
+convention there (Conventional Commits titles, `<type>/<short-name>` branches and `Run:` /
+`Compared-With:` closing lines), checked by the `pr-convention` workflow. Work is tracked in
+issues. The agent roles that build this repository live in `.claude/agents/`; an experiment is
+written from `docs/templates/experiment.md` before it runs.
+
 ## Roadmap
 
 - [ ] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
 - [ ] Experiment Runner: write configs and call the WixQA-RAG CLI via subprocess, parse cost and latency.
 - [ ] Judge: call `evals/judges/`, compute per-category Δ vs baseline, sample regressions.
-- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output.
+- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output, through `langchain-openai`.
 - [ ] LangSmith trace link and graph screenshot in this README.

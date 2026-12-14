@@ -100,6 +100,9 @@ Models and effort of each: `docs/agent-models.md`.
   - Prices on 2026-12-14 (developers.openai.com/api/docs/pricing, standard tier, per million tokens): `gpt-6.1-terra` 1.00 input, 5.00 output; `gpt-6-luna` 0.10 input, 0.50 output, in US dollars.
   - Cost of one cycle: about 0.03 for the Optimizer and under 0.01 for the Judge's explanation, plus the WixQA-RAG run (0.065 for the baseline run). An estimate from assumed sizes (about 20,000 tokens in, 2,000 out per call), no run.
 - Texts in the repository are in English.
+- Where the Runner starts WixQA-RAG runs (owner's decision of 2026-12-14, issue #3): through WixQA-RAG's labels `run:<name>` on GitHub Actions. The Runner prepares a WixQA-RAG branch with the config and its entry in `runs.json`, the owner says yes to each label, and the Runner reads the recorded run from that branch. No WixQA-RAG run starts on a local machine.
+- Cost cap against WixQA-RAG's budgets (owner's decision of 2026-12-14, issue #4): the cap stays 1.50 US dollars per session, and a session makes no judging. Goals are on retrieval metrics from `summary.json`; a judging of answer quality is a separate step the owner starts in WixQA-RAG.
+- What the Optimizer may propose (owner's decision of 2026-12-14, issue #5): one parameter of a WixQA-RAG pipeline config per cycle. No code patches.
 
 ### Open
 
@@ -107,9 +110,6 @@ The owner decides. Answers move to "Decided".
 
 | # | Decision | Why it matters |
 |---|---|---|
-| 1 | Where the Runner starts WixQA-RAG runs: on a local checkout, or through WixQA-RAG's `run:<name>` labels on GitHub Actions | WixQA-RAG decided on 2026-11-24 that every command that calls the provider runs on GitHub Actions; a local run would break that rule |
-| 3 | Cost cap against WixQA-RAG's budgets: one judging there may spend up to 2.00 US dollars, above ARGO's cap of 1.50 | With the cap as it is, the Judge cannot run a full judging |
-| 4 | What the Optimizer may propose: config changes only, or also patches to WixQA-RAG's `src/` | A patch is no longer "one parameter" and needs review in WixQA-RAG |
 | 5 | The exact schema of `evals/baseline.json` and of a run's `summary.json` that the Judge reads | The example under `examples/` uses assumed keys |
 
 ## Glossary

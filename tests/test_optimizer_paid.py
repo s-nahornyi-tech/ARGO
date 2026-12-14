@@ -1,7 +1,7 @@
 """Issue #8, paid acceptance check: one real proposal from a recorded failure sample.
 
 Runs only with the label acceptance:paid, which needs the owner's yes for that run.
-One call to gpt-6.1-terra, about 0.03 US dollars by the estimate of PROJECT.md (no run yet).
+One call to gpt-6.1-terra, about 0.03 US dollars by the estimate of PROJECT.md.
 """
 
 import json

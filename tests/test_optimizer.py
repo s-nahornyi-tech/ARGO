@@ -116,7 +116,25 @@ def test_allowed_list_is_the_config_fields_wixqa_rag_lets_vary():
     ],
 )
 def test_one_allowed_change_is_accepted(change):
-    assert refusal_reason(proposal(change), tried=[], baseline_config=BASELINE_CONFIG) is None
+    # A baseline that writes every allowed field, so each of them can be changed.
+    config = {**BASELINE_CONFIG, "retrieval": {**BASELINE_CONFIG["retrieval"], "method": "dense"}}
+    assert refusal_reason(proposal(change), tried=[], baseline_config=config) is None
+
+
+def test_field_absent_from_the_baseline_is_refused():
+    # The Runner changes only fields the baseline config has (argo.wixqa.config.apply_change).
+    reason = refusal_reason(
+        proposal(("retrieval.method", "hybrid-rrf-v1")), tried=[], baseline_config=BASELINE_CONFIG
+    )
+    assert reason is not None and "not in the baseline config" in reason
+
+
+def test_prompt_offers_only_fields_the_baseline_has(baseline):
+    agent, model = optimizer([proposal(("index", "wixqa-002"))])
+    agent(state(baseline))
+    system = str(model.prompts[0][0].content)
+    assert "retrieval.top_k" in system
+    assert "retrieval.method" not in system
 
 
 def test_two_parameter_proposal_is_refused():
@@ -177,13 +195,6 @@ def test_value_equal_to_the_baseline_is_refused():
     assert reason is not None and "baseline" in reason
 
 
-def test_absent_method_in_the_baseline_means_dense():
-    reason = refusal_reason(
-        proposal(("retrieval.method", "dense")), tried=[], baseline_config=BASELINE_CONFIG
-    )
-    assert reason is not None and "baseline" in reason
-
-
 # --- the agent ---------------------------------------------------------------------------
 
 
@@ -213,7 +224,7 @@ def test_prompt_carries_explanations_tried_candidates_and_allowed_list(baseline)
     assert "Only the first of two gold articles was retrieved." in prompt
     assert "q-017" in prompt
     assert "retrieval.top_k = 20" in prompt  # already tried
-    for parameter in ALLOWED_PARAMETERS:
+    for parameter in ("retrieval.top_k", "reranking.enabled", "index"):
         assert parameter in prompt
     assert TARGET in prompt
 

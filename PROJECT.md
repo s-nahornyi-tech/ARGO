@@ -49,7 +49,7 @@ Taken over from WixQA-RAG and adapted; `.github/scripts/check_pr.py` holds the e
 - Description: a short note in the shape of `.claude/skills/pr-description/SKILL.md`, ending with the closing lines `Experiment:`, `Closes #<n>`, `Run:`, `Compared-With:` that the type needs: `exp` needs `Experiment:` with its document, a run id and the run it is compared with; `feat` and `fix` need `Run:` (`none` when no decision of the agents can change); the other types need none. `Closes #<n>` names the issue the pull request completes.
 - A run id names an ARGO session: start time in UTC, a hyphen and a name, for example `20261219T101500Z-multi-article`, the form of WixQA-RAG's run ids. Its record is the session's LangSmith trace and the WixQA-RAG runs it made.
 - Not taken over from WixQA-RAG: the `Spec:` and `Judge-Run:` lines and spec branches (ARGO has no specs, and a judging is part of a session), and the rule that a change to `uv.lock` needs a run (ARGO's lock pins the orchestrator; WixQA-RAG's lock pins the pipeline).
-- No commit message or description carries a link to a private agent session.
+- No commit message or description carries a link to a private agent session. One exception: the attribution lines that the agents' tool puts at the top of a description (an HTML comment and a line `Requested by ...` with a link to the project thread) stay there; only the owner may ask to drop them. They do not reach `main`, because the squash commit's body starts at the description's first paragraph (see "Merging").
 
 ## Merging
 
@@ -103,6 +103,9 @@ Models and effort of each: `docs/agent-models.md`.
 - Where the Runner starts WixQA-RAG runs (owner's decision of 2026-12-14, issue #3): through WixQA-RAG's labels `run:<name>` on GitHub Actions. The Runner prepares a WixQA-RAG branch with the config and its entry in `runs.json`, the owner says yes to each label, and the Runner reads the recorded run from that branch. No WixQA-RAG run starts on a local machine.
 - Cost cap against WixQA-RAG's budgets (owner's decision of 2026-12-14, issue #4): the cap stays 1.50 US dollars per session, and a session makes no judging. Goals are on retrieval metrics from `summary.json`; a judging of answer quality is a separate step the owner starts in WixQA-RAG.
 - What the Optimizer may propose (owner's decision of 2026-12-14, issue #5): one parameter of a WixQA-RAG pipeline config per cycle. No code patches.
+  - The parameters and values (issue #8, `ALLOWED_PARAMETERS` in `src/argo/agents/optimizer.py`), taken from what WixQA-RAG's `src/wixqa_rag/pipelineconfig.py`, `evals/rerankers/` and `evals/indexes/` accept on 2026-12-14: `retrieval.top_k`, a whole number from 1 to 50; `retrieval.method`, `dense` (the field left out) or `hybrid-rrf-v1`; `reranking.enabled`, `false` or `ce-minilm-l6-n50`; `index`, `wixqa-001` or `wixqa-002`. Other fields (models, prompts, generation, limits) stay as in the baseline, because goals are on retrieval metrics.
+  - The upper bound 50 of `retrieval.top_k` is the number of candidates of the reranking recipe `ce-minilm-l6-n50`. Chosen as a starting point, no run.
+  - A new recipe or index in WixQA-RAG joins the list by a pull request that changes the code and this entry together.
 
 ### Open
 

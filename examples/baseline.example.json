@@ -1,5 +1,5 @@
 {
-  "_note": "Illustrative numbers only. Point --baseline at WixQA-RAG's evals/baseline.json once its exact schema is mapped.",
+  "_note": "Illustrative numbers, read only by the stub team (python -m argo without --wixqa-root) and by tests. Not WixQA-RAG's schema; see PROJECT.md, the decision on the records the Judge reads.",
   "tag": "baseline",
   "label": "Baseline (10 passages)",
   "dataset": "golden-001",

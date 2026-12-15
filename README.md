@@ -150,7 +150,7 @@ src/argo/
     stubs.py        deterministic Runner, Judge and Optimizer stand-ins
   cli.py            `argo` command
 examples/
-  baseline.example.json   illustrative baseline, not real WixQA-RAG numbers
+  baseline.example.json   input of the stub team, not WixQA-RAG's schema or numbers
 tests/
   test_guards.py    cost cap, iteration limit, acceptance rule
   test_graph.py     end-to-end routing with scripted judge results

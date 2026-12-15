@@ -2,8 +2,10 @@
 
 Runs only with the label acceptance:paid, which needs the owner's yes for that run; that label is
 the yes the Runner asks for, so the approver here says yes once and records the request. The
-candidate is retrieval.top_k 10 -> 20 on golden-001. Spends at most WixQA-RAG's budget of one run
-(1.00 US dollar); about 0.1 expected, an estimate, no run. Needs ARGO_WIXQA_TOKEN.
+candidate is retrieval.top_k 20 -> 30 on golden-001: the baseline is 20 since WixQA-RAG run
+20261215T142345Z-baseline-k20, and a candidate must differ from it. Spends at most WixQA-RAG's
+budget of one run (1.00 US dollar); about 0.18 expected (the k20 run cost 0.12), an estimate,
+no run. Needs ARGO_WIXQA_TOKEN.
 """
 
 import os
@@ -33,7 +35,7 @@ def test_runner_one_real_wixqa_run(capsys):
     approver = LabelApprover()
 
     code = main(
-        ["--parameter", "retrieval.top_k", "--value", "20", "--session", "runner-check"],
+        ["--parameter", "retrieval.top_k", "--value", "30", "--session", "runner-check"],
         repo=GitHubWixQA(),
         approver=approver,
     )
@@ -46,6 +48,6 @@ def test_runner_one_real_wixqa_run(capsys):
     assert len(approver.requests) == 1
     request = approver.requests[0]
     assert request.branch != "main"
-    assert (request.parameter, request.old_value, request.new_value) == ("retrieval.top_k", 10, 20)
+    assert (request.parameter, request.old_value, request.new_value) == ("retrieval.top_k", 20, 30)
     assert code == 0, out
     assert out.strip().splitlines()[-1].startswith("run ")

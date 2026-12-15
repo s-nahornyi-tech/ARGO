@@ -206,6 +206,12 @@ def test_cli_prints_the_session_id(capsys, no_tracing_env, monkeypatch):
     assert line.split()[1].endswith("-multi-article")
 
 
+def test_cli_stub_team_needs_wixqa_records(tmp_path, capsys, no_tracing_env):
+    with pytest.raises(SystemExit):
+        cli.main(["Improve multi-article recall", "--wixqa-root", str(tmp_path)])
+    assert f"no WixQA-RAG records at {tmp_path}" in capsys.readouterr().err
+
+
 def test_trace_tags_a_session_that_fails(baseline, monkeypatch, no_tracing_env):
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     client = MagicMock(spec=langsmith.Client)

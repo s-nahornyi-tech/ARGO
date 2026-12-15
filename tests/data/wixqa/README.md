@@ -1,6 +1,7 @@
 # A small copy of WixQA-RAG's records
 
-Read by `tests/test_judge_records.py` (issue #6). Laid out like a WixQA-RAG checkout, so that
+Read by `tests/test_judge_records.py` (issue #6), by the `baseline` fixture of `tests/conftest.py`
+and by the stub team of `argo` when no WixQA-RAG checkout is given. Laid out like a WixQA-RAG checkout, so that
 `ARGO_WIXQA_ROOT` can point at this folder.
 
 - Source: s-nahornyi-tech/WixQA-RAG at commit `1a45a026c2da686eedd4b8b6cf4e183a4492e9e8`.

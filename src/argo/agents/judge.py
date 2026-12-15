@@ -18,15 +18,6 @@ from argo import records
 from argo.records import RecordsError, RunCheck
 from argo.state import EvaluationState, RunEvaluation
 
-KINDS = ("single_article", "multi_article")
-
-
-def _kind_of_target(target_metric: str) -> str | None:
-    for kind in KINDS:
-        if target_metric == f"{kind}_gold_found":
-            return kind
-    return None
-
 
 def _stop(reason: str) -> dict[str, Any]:
     return {
@@ -45,21 +36,7 @@ class RecordsJudge:
         self.check = check
 
     def _read(self, run_id: str) -> tuple[records.RunRecord, records.QuestionSet]:
-        problem = self.check(self.root, run_id)
-        if problem:
-            raise RecordsError(f"{run_id} is not compared: {problem}")
-        run = records.read_run(self.root, run_id)
-        question_set = records.read_question_set(self.root, run.question_set_version)
-        if question_set.fingerprint != run.question_set_fingerprint:
-            raise RecordsError(
-                f"{run_id} is not compared: it was made on another record of the question set "
-                f"{question_set.version} ({run.question_set_fingerprint[:12]}, "
-                f"not {question_set.fingerprint[:12]})"
-            )
-        incomplete = records.incomplete_reason(run, question_set)
-        if incomplete:
-            raise RecordsError(f"{run_id} is not compared: {incomplete}")
-        return run, question_set
+        return records.read_comparable_run(self.root, run_id, self.check)
 
     def __call__(self, state: EvaluationState) -> dict[str, Any]:
         try:
@@ -70,20 +47,9 @@ class RecordsJudge:
             return _stop(str(error))
 
     def _baseline(self, state: EvaluationState) -> dict[str, Any]:
-        run_id = records.current_baseline_run(self.root)
-        run, question_set = self._read(run_id)
-        metrics = records.metrics_of(run.summary)
-        kind = _kind_of_target(state["target_metric"])
-        sample = records.failing_questions(question_set, run, kind)
-        baseline = {
-            "run_id": run_id,
-            "config_path": run.config_path,
-            "question_set": question_set.version,
-            "question_set_fingerprint": question_set.fingerprint,
-            "metrics": metrics,
-            "cost_usd": metrics["cost_usd"],
-            "failed_question_ids": sample,
-        }
+        baseline = records.read_baseline(self.root, state["target_metric"], self.check)
+        metrics, sample = baseline["metrics"], baseline["failed_question_ids"]
+        kind = records.target_breakdown(state["target_metric"])
         target = metrics.get(state["target_metric"])
         return {
             "current_baseline": baseline,
@@ -91,7 +57,7 @@ class RecordsJudge:
             "last_node": "judge",
             "messages": [
                 AIMessage(
-                    content=f"Baseline {run_id} on {question_set.version}: "
+                    content=f"Baseline {baseline['run_id']} on {baseline['question_set']}: "
                     f"{_breakdowns(metrics)}; {state['target_metric']}={_num(target)}; "
                     f"{len(sample)} failing {kind or 'all'} questions sampled.",
                     name="judge",

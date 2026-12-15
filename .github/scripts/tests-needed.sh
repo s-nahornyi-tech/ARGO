@@ -31,7 +31,7 @@ set -euo pipefail
 # pull request that added the entry. An entry is a bash pattern in which `*` also matches `/`. A
 # path in doubt is not on the list. This file is not on the list itself: a pull request that
 # changes the list runs every test. .github/scripts/check_pr.py is not on the list either: a test
-# reads it (tests/test_check_pr.py). The example baseline under examples/ is read by the tests.
+# reads it (tests/test_check_pr.py).
 NOT_READ_BY_TESTS=(
   '.claude/*'
   'docs/*'

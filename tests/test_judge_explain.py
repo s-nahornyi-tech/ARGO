@@ -220,14 +220,14 @@ def judge_with(replies, max_questions=5, inner=None):
 
 
 def test_baseline_analysis_explains_the_failure_sample(baseline):
-    baseline = {**baseline, "run_id": "20261203T154719Z-baseline-k10"}
     state = initial_state("Improve multi-article recall", TARGET, baseline)
     judge, source, _ = judge_with([reply("why", 1_000, 100)] * 2, max_questions=2)
 
     update = judge(state)
 
-    assert source.calls == [("20261203T154719Z-baseline-k10", ["q-017", "q-042"])]
-    assert [e["question_id"] for e in update["failure_explanations"]] == ["q-017", "q-042"]
+    first_two = baseline["failed_question_ids"][:2]
+    assert source.calls == [("20261203T154719Z-baseline-k10", first_two)]
+    assert [e["question_id"] for e in update["failure_explanations"]] == first_two
     assert update["failure_sample"] == baseline["failed_question_ids"]
     assert update["total_cost_spent"] == pytest.approx(2 * (1_000 * 0.10 + 100 * 0.50) / 1e6)
     assert update["last_node"] == "judge"

@@ -34,12 +34,14 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      # The checkout is needed for one rule: the experiment document that an exp pull request
-      # names on its line Experiment: exists.
+      # The checkout is needed for two rules: the experiment document that an exp pull request
+      # names on its line Experiment: exists, and no commit of the branch carries a link to a
+      # private agent session. The second needs the history of the base and the head.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       # The Python version comes from .python-version.
       - name: Set up uv
@@ -56,4 +58,6 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: uv run --no-project python .github/scripts/check_pr.py

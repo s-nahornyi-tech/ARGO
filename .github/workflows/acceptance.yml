@@ -38,7 +38,8 @@ jobs:
       ${{ github.event.label.name == 'acceptance:paid'
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The Runner's paid test waits for WixQA-RAG's job "make a run", which allows 240 minutes.
+    timeout-minutes: 270
 
     steps:
       - name: Check out the code
@@ -62,6 +63,8 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+          # Writes the candidate config to a WixQA-RAG branch and adds its label run:<name> (#20).
+          ARGO_WIXQA_TOKEN: ${{ secrets.ARGO_WIXQA_TOKEN }}
           LANGSMITH_TRACING: "true"
           # The LangSmith key belongs to the EU instance (owner's decision of 2026-12-14).
           LANGSMITH_ENDPOINT: https://eu.api.smith.langchain.com
@@ -85,10 +88,11 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+          ARGO_WIXQA_TOKEN: ${{ secrets.ARGO_WIXQA_TOKEN }}
           CODE: ${{ steps.paid.outputs.code }}
         run: |
           log="${RUNNER_TEMP}/paid.log"
-          for key in "${OPENAI_API_KEY}" "${LANGSMITH_API_KEY}"; do
+          for key in "${OPENAI_API_KEY}" "${LANGSMITH_API_KEY}" "${ARGO_WIXQA_TOKEN}"; do
             if [ -n "${key}" ] && grep -qF -- "${key}" "${log}"; then
               echo "::error title=acceptance::a key appears in the output; the output is not published"
               exit 1

@@ -113,3 +113,50 @@ def test_empty_description_fails():
     assert errors("feat: add", "feat/add", "") == [
         "PR description is empty. Describe the change, and end with the closing lines."
     ]
+
+
+SESSION_LINK = "https://claude.ai/code/session_01ABCdef"
+
+
+def test_description_with_a_session_link_fails():
+    text = body("Run: none").replace("it was missing.", f"it was missing. {SESSION_LINK}")
+    found = errors("feat: add", "feat/add", text)
+    assert any("private agent session" in e for e in found)
+
+
+def test_commit_with_a_session_trailer_fails():
+    commits = {"a" * 40: "feat: add\n\nClaude-Session: " + SESSION_LINK + "\n"}
+    found = check_pr.check("feat: add", "feat/add", body("Run: none"), Path("."), commits)
+    assert len(found) == 1 and "aaaaaaaaaaaa" in found[0]
+
+
+def test_commit_without_a_session_link_passes():
+    commits = {"b" * 40: "feat: add\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"}
+    assert check_pr.check("feat: add", "feat/add", body("Run: none"), Path("."), commits) == []
+
+
+def test_branch_commits_reads_the_messages_of_a_range(tmp_path):
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
+    base = git("rev-parse", "HEAD")
+    message = f"feat: add\n\nClaude-Session: {SESSION_LINK}"
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message)
+    head = git("rev-parse", "HEAD")
+
+    import os
+
+    cwd = os.getcwd()
+    os.chdir(tmp_path)
+    try:
+        commits = check_pr.branch_commits(base, head)
+    finally:
+        os.chdir(cwd)
+    assert list(commits) == [head]
+    assert check_pr.check_session_links("", commits)

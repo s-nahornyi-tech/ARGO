@@ -133,6 +133,18 @@ ARGO_WIXQA_ROOT=../WixQA-RAG uv run argo "Improve multi-article recall" \
     --replay 20261130T080441Z-exp-rerank-n50 --max-iterations 1
 ```
 
+A live session (issue #11) uses the real team: the Optimizer and the Judge call their models,
+and the Runner starts each WixQA-RAG run only after a yes for that run, typed on the terminal or,
+with `--approve label`, given as the label `run:<name>` on the session's WixQA-RAG pull request.
+It needs `OPENAI_API_KEY`, `ARGO_WIXQA_TOKEN` and a clean clone of WixQA-RAG, which the session
+moves to its WixQA-RAG branch to read the runs recorded there. In CI it runs under the label
+`acceptance:session`.
+
+```bash
+uv run argo "Raise multi-article recall without median latency above 2.5 s" \
+    --live --wixqa-root ../WixQA-RAG --name multi-article --summary session.json
+```
+
 The CLI exits with 0 when a config is adopted and 1 when the loop stops
 without one.
 

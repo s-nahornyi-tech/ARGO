@@ -7,8 +7,17 @@
 # enforces (src/argo/guards.py). The output is searched for every key before anything is
 # published. Nothing is recorded in the repository and nothing is written to any branch.
 #
-# When no test is marked "paid", pytest exits with code 5, "no tests collected", and the job says
-# so and passes.
+# Label "acceptance:session", after the owner's go-ahead for that one label on that pull request:
+# the test marked "session", one whole ARGO session (issue #11), and no other. Inside it, each
+# WixQA-RAG run starts only when its label run:<name> is put on the session's WixQA-RAG pull
+# request, by the owner or by an agent after the owner's yes to that run; a run without its label
+# within 40 minutes is not started and ends the session. The session spends at most the cap of
+# ARGO_COST_CAP_USD. It reads WixQA-RAG's records from a clone of WixQA-RAG (a public repository,
+# fetched without credentials), whose environment is installed before any key is in the
+# environment; WixQA-RAG's "run check" runs there without the keys (src/argo/records.py).
+#
+# When no test is selected, pytest exits with code 5, "no tests collected", and the job says so
+# and passes.
 #
 # The event is pull_request, never pull_request_target: a pull request from another repository
 # does not receive the secrets, and the job also refuses it by its condition below.
@@ -35,11 +44,13 @@ jobs:
   paid:
     name: paid tests
     if: >-
-      ${{ github.event.label.name == 'acceptance:paid'
+      ${{ (github.event.label.name == 'acceptance:paid'
+      || github.event.label.name == 'acceptance:session')
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
-    # The Runner's paid test waits for WixQA-RAG's job "make a run", which allows 240 minutes.
-    timeout-minutes: 270
+    # The Runner's paid test waits for WixQA-RAG's job "make a run", which allows 240 minutes; a
+    # session waits up to 40 minutes for each of its at most three labels, then for its run.
+    timeout-minutes: 300
 
     steps:
       - name: Check out the code
@@ -56,6 +67,19 @@ jobs:
       - name: Install from the lock file
         run: uv sync --locked
 
+      - name: Check out WixQA-RAG
+        if: ${{ github.event.label.name == 'acceptance:session' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: s-nahornyi-tech/WixQA-RAG
+          path: wixqa-rag
+          persist-credentials: false
+
+      - name: Install WixQA-RAG from its lock file
+        if: ${{ github.event.label.name == 'acceptance:session' }}
+        working-directory: wixqa-rag
+        run: uv sync --locked
+
       # The only step that receives the keys. Its output goes to a file only, and is published by
       # the next step after the search for the keys.
       - name: Paid tests
@@ -70,13 +94,24 @@ jobs:
           LANGSMITH_ENDPOINT: https://eu.api.smith.langchain.com
           LANGSMITH_PROJECT: argo-acceptance
           ARGO_COST_CAP_USD: "1.50"
+          LABEL: ${{ github.event.label.name }}
         run: |
           if [ -z "${OPENAI_API_KEY}" ]; then
             echo "::error title=acceptance::the secret OPENAI_API_KEY is not set; nothing was run"
             exit 1
           fi
+          if [ "${LABEL}" = "acceptance:session" ]; then
+            if [ -z "${ARGO_WIXQA_TOKEN}" ]; then
+              echo "::error title=acceptance::the secret ARGO_WIXQA_TOKEN is not set; nothing was run"
+              exit 1
+            fi
+            export ARGO_WIXQA_ROOT="${GITHUB_WORKSPACE}/wixqa-rag"
+            selection="session"
+          else
+            selection="paid and not session"
+          fi
           set +e
-          uv run pytest -m paid > "${RUNNER_TEMP}/paid.log" 2>&1
+          uv run pytest -m "${selection}" > "${RUNNER_TEMP}/paid.log" 2>&1
           code=$?
           set -e
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
@@ -101,6 +136,6 @@ jobs:
           cat "${log}"
           case "${CODE}" in
             0) echo "paid tests: passed" ;;
-            5) echo "::notice title=acceptance::no test is marked paid yet; nothing was spent" ;;
+            5) echo "::notice title=acceptance::no test was selected; nothing was spent" ;;
             *) echo "::error title=acceptance::paid tests: exit code ${CODE}"; exit 1 ;;
           esac

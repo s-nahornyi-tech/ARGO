@@ -56,6 +56,9 @@ class WixQARunner:
         self.session = session
         self.repository = repository
         self.branch: str | None = None
+        # Every label this Runner added, with the run it recorded (None when none was read),
+        # so that the session's output names every WixQA-RAG run it made.
+        self.started: list[dict[str, Any]] = []
 
     # --- results ---
     def _fail(
@@ -177,6 +180,8 @@ class WixQARunner:
                 state, f"the owner did not say yes to {label}; nothing was started", True
             )
 
+        started: dict[str, Any] = {"label": label, "pull": prepared.pull, "run_id": None, "url": ""}
+        self.started.append(started)
         try:
             self.repo.add_label(prepared.pull, label)
             result = self.repo.wait_for_run(prepared.pull, prepared.head_sha, label)
@@ -190,6 +195,7 @@ class WixQARunner:
                 cost=s.wixqa_run_budget_usd,
             )
 
+        started["url"] = result.url
         if result.conclusion == "timed_out":
             # the run may still be going and spending: stop, and count its whole budget
             return self._fail(
@@ -209,6 +215,7 @@ class WixQARunner:
             )
         try:
             outcome = read_outcome(*record)
+            started["run_id"] = outcome.run_id
         except RecordError as e:
             return self._fail(
                 state,

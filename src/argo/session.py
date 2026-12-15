@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -71,10 +72,14 @@ def run_session(
     sid: str,
     settings: ArgoSettings,
     client: Client | None = None,
+    extra_outputs: Callable[[EvaluationState], dict[str, Any]] | None = None,
+    trace_info: dict[str, Any] | None = None,
 ) -> EvaluationState:
     """Invoke the graph as the session ``sid``, traced in LangSmith when tracing is on.
 
-    ``client`` replaces the default LangSmith client; tests pass a mock.
+    ``client`` replaces the default LangSmith client; tests pass a mock. ``extra_outputs`` adds
+    to the root run's outputs (the live session's summary). ``trace_info``, when given, receives
+    the root run's ``trace_id`` and, when tracing is on and LangSmith answers, its ``url``.
     """
     config = session_config(sid, state["target_metric"], settings)
     enabled = tracing_enabled()
@@ -96,17 +101,25 @@ def run_session(
                 raise
             decision = final.get("decision") or "none"
             root.add_tags([f"verdict:{decision}"])
-            root.end(
-                outputs={
-                    "decision": decision,
-                    "stop_reason": final.get("stop_reason", ""),
-                    "best_run": (final.get("best_run") or {}).get("run_id"),
-                    "total_cost_spent": final.get("total_cost_spent"),
-                    "iteration_count": final.get("iteration_count"),
-                }
-            )
+            outputs = {
+                "decision": decision,
+                "stop_reason": final.get("stop_reason", ""),
+                "best_run": (final.get("best_run") or {}).get("run_id"),
+                "total_cost_spent": final.get("total_cost_spent"),
+                "iteration_count": final.get("iteration_count"),
+            }
+            if extra_outputs is not None:
+                outputs.update(extra_outputs(final))
+            root.end(outputs=outputs)
+            if trace_info is not None:
+                trace_info["trace_id"] = str(root.trace_id)
     finally:
         if enabled:
             # Tracing exports in the background; a short CLI process would lose the last runs.
             (client or get_cached_client()).flush()
+    if enabled and trace_info is not None:
+        try:
+            trace_info["url"] = root.get_url()
+        except Exception as error:  # noqa: BLE001 - only the link is lost; the trace is sent
+            trace_info["url_error"] = str(error)
     return final

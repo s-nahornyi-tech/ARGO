@@ -178,6 +178,19 @@ class GitHubWixQA:
     def add_label(self, pull: int, label: str) -> None:
         self._call("POST", f"issues/{pull}/labels", {"labels": [label]})
 
+    # --- the owner's yes on GitHub (argo.wixqa.approval.LabelApprover) ---
+    def ensure_label(self, label: str) -> None:
+        """Create the label in WixQA-RAG when it does not exist, so that the owner can pick it.
+
+        Creating a label starts nothing; only adding it to a pull request does."""
+        self._call("POST", "labels", {"name": label, "color": "ededed"}, ok=(201, 422))
+
+    def comment(self, pull: int, body: str) -> None:
+        self._call("POST", f"issues/{pull}/comments", {"body": body})
+
+    def pull_labels(self, pull: int) -> list[str]:
+        return [x["name"] for x in self._call("GET", f"issues/{pull}/labels?per_page=100")]
+
     def wait_for_run(self, pull: int, head_sha: str, label: str) -> WorkflowResult:
         """Follow the run of ``acceptance`` started by ``label`` on ``head_sha`` to its end."""
         query = urlencode({"event": "pull_request", "head_sha": head_sha, "per_page": 50})

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -30,6 +31,9 @@ NOT_ASKED = "not_asked"
 
 # A check of one run: None when the run passed it, otherwise the reason it did not.
 RunCheck = Callable[[Path, str], "str | None"]
+
+# Keys a session holds that WixQA-RAG's check does not need; they never reach its process.
+SECRET_VARS = ("OPENAI_API_KEY", "LANGSMITH_API_KEY", "ARGO_WIXQA_TOKEN")
 
 
 class RecordsError(Exception):
@@ -300,6 +304,7 @@ def wixqa_run_check(root: Path, run_id: str) -> str | None:
             capture_output=True,
             text=True,
             timeout=600,
+            env={k: v for k, v in os.environ.items() if k not in SECRET_VARS},
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"WixQA-RAG's run check could not be started: {error}"

@@ -14,7 +14,8 @@ Use `gh api` (REST) and `gh run`. `gh pr view` and `gh pr edit` go through Graph
 
 ## Which labels need the owner's yes
 
-- Every label of `acceptance` that can spend money needs the owner's yes, every time. Today that is `acceptance:paid`.
+- Every label of `acceptance` that can spend money needs the owner's yes, every time. Today those are `acceptance:paid` and `acceptance:session`.
+- A session started by `acceptance:session` asks again before each of its WixQA-RAG runs, in a comment on its WixQA-RAG pull request. The label `run:<name>` named there needs the owner's own yes to that one run, given after you reported the request (the run, its config change and its cost) to the owner. Only then may you put that label on that WixQA-RAG pull request.
 - When you cannot tell from the workflow whether a label is free, treat it as paid.
 
 ## The checks before a label

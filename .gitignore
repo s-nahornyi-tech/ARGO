@@ -7,3 +7,4 @@ __pycache__/
 dist/
 *.egg-info/
 runs/
+!tests/data/wixqa/evals/runs/

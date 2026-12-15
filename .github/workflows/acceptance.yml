@@ -7,8 +7,8 @@
 # enforces (src/argo/guards.py). The output is searched for every key before anything is
 # published. Nothing is recorded in the repository and nothing is written to any branch.
 #
-# Today no test is marked "paid": pytest then exits with code 5, "no tests collected", and the
-# job says so and passes. The first paid test, with its budget, comes with the first real agent.
+# When no test is marked "paid", pytest exits with code 5, "no tests collected", and the job says
+# so and passes.
 #
 # The event is pull_request, never pull_request_target: a pull request from another repository
 # does not receive the secrets, and the job also refuses it by its condition below.
@@ -63,6 +63,8 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
           LANGSMITH_TRACING: "true"
+          # The LangSmith key belongs to the EU instance (owner's decision of 2026-12-14).
+          LANGSMITH_ENDPOINT: https://eu.api.smith.langchain.com
           LANGSMITH_PROJECT: argo-acceptance
           ARGO_COST_CAP_USD: "1.50"
         run: |

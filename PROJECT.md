@@ -106,6 +106,7 @@ Models and effort of each: `docs/agent-models.md`.
   - The parameters and values (issue #8, `ALLOWED_PARAMETERS` in `src/argo/agents/optimizer.py`), taken from what WixQA-RAG's `src/wixqa_rag/pipelineconfig.py`, `evals/rerankers/` and `evals/indexes/` accept on 2026-12-14: `retrieval.top_k`, a whole number from 1 to 50; `retrieval.method`, `dense` (the field left out) or `hybrid-rrf-v1`; `reranking.enabled`, `false` or `ce-minilm-l6-n50`; `index`, `wixqa-001` or `wixqa-002`. Other fields (models, prompts, generation, limits) stay as in the baseline, because goals are on retrieval metrics.
   - The upper bound 50 of `retrieval.top_k` is the number of candidates of the reranking recipe `ce-minilm-l6-n50`. Chosen as a starting point, no run.
   - A new recipe or index in WixQA-RAG joins the list by a pull request that changes the code and this entry together.
+- Reserving the Judge's explanations (owner's decision of 2026-12-14, issue #21): one judging spends at most 0.01 US dollar on explanations (chosen as a starting point, no run). The Runner starts a run only when the rest of the cap covers WixQA-RAG's run budget plus this reserve, and the Judge makes no call whose worst cost would cross the reserve or the cap.
 
 ### Open
 

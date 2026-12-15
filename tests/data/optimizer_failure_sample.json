@@ -1,0 +1,33 @@
+{
+  "_note": "Written for the tests; not taken from WixQA-RAG's question sets or runs.",
+  "target_metric": "multi_article_gold_found",
+  "hypothesis": "Improve recall on questions whose answer needs two or more help-center articles.",
+  "baseline_metrics": {
+    "multi_article_gold_found": 0.39,
+    "single_article_gold_found": 0.82,
+    "latency_p50_s": 1.9
+  },
+  "baseline_config": {
+    "name": "baseline-002",
+    "index": "wixqa-001",
+    "retrieval": {"similarity": "cosine", "search": "exact", "top_k": 10},
+    "reranking": {"enabled": false}
+  },
+  "failure_explanations": [
+    {
+      "question_id": "t-001",
+      "missed_article_ids": ["art-b"],
+      "explanation": "The question asks how to connect a domain and set up a mailbox. Only the domain article was retrieved; the ten passages were all variants of domain setup, so the mailbox article never reached the context."
+    },
+    {
+      "question_id": "t-002",
+      "missed_article_ids": ["art-d"],
+      "explanation": "The question combines store shipping rules with tax settings. The shipping article ranked first; the tax article was ranked 14th by dense search and was cut by top_k."
+    },
+    {
+      "question_id": "t-003",
+      "missed_article_ids": ["art-f"],
+      "explanation": "A question about exporting form submissions to a spreadsheet. The retrieved passages describe forms in general; the export article uses the exact term 'CSV', which dense search under-weighted."
+    }
+  ]
+}

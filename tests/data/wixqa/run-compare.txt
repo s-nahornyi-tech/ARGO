@@ -1,0 +1,52 @@
+first run: 20261203T154719Z-baseline-k10
+second run: 20261130T080441Z-exp-rerank-n50
+question set: golden-001 (golden)
+outcome: all_found on the generation list
+compared: 200
+left out: 0
+gained: 6
+  wixqa_expertwritten-028
+  wixqa_expertwritten-038
+  wixqa_expertwritten-077
+  wixqa_expertwritten-117
+  wixqa_expertwritten-176
+  wixqa_simulated-154
+lost: 37
+  wixqa_expertwritten-013
+  wixqa_expertwritten-026
+  wixqa_expertwritten-030
+  wixqa_expertwritten-034
+  wixqa_expertwritten-040
+  wixqa_expertwritten-044
+  wixqa_expertwritten-059
+  wixqa_expertwritten-072
+  wixqa_expertwritten-078
+  wixqa_expertwritten-080
+  wixqa_expertwritten-090
+  wixqa_expertwritten-116
+  wixqa_expertwritten-132
+  wixqa_expertwritten-136
+  wixqa_expertwritten-143
+  wixqa_expertwritten-147
+  wixqa_expertwritten-169
+  wixqa_expertwritten-191
+  wixqa_expertwritten-193
+  wixqa_simulated-021
+  wixqa_simulated-022
+  wixqa_simulated-033
+  wixqa_simulated-040
+  wixqa_simulated-053
+  wixqa_simulated-076
+  wixqa_simulated-078
+  wixqa_simulated-081
+  wixqa_simulated-102
+  wixqa_simulated-104
+  wixqa_simulated-112
+  wixqa_simulated-113
+  wixqa_simulated-139
+  wixqa_simulated-143
+  wixqa_simulated-145
+  wixqa_simulated-156
+  wixqa_simulated-180
+  wixqa_simulated-182
+run compare: done

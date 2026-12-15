@@ -49,11 +49,33 @@ def make_supervisor(settings: ArgoSettings):
         if last == "":
             return _route("judge", "Analyse the baseline and sample failing questions.")
 
+        if last == "optimizer" and state["candidate"] is None:
+            # A refused proposal is a failed cycle: nothing is run, the next cycle may start.
+            reason = stop_reason(state, settings)
+            if reason:
+                return _finish(state, "rejected", reason)
+            return _route("optimizer", "Proposal refused. Propose one allowed, untried change.")
+
         if last == "optimizer":
             return _route("runner", f"Run candidate {state['active_config_path']}.")
 
+        if last == "runner" and state.get("run_failure"):
+            failure = state["run_failure"]
+            if failure["ends_session"]:
+                return _finish(state, "rejected", failure["reason"])
+            reason = stop_reason(state, settings)
+            if reason:
+                return _finish(state, "rejected", reason)
+            return _route(
+                "optimizer", f"Cycle ended without a run: {failure['reason']}. Propose another."
+            )
+
         if last == "runner":
             return _route("judge", f"Judge run {state['latest_run_id']} against the baseline.")
+
+        # The Judge could not judge (an incomplete run, a failed check): end with its reason.
+        if last == "judge" and state["stop_reason"]:
+            return _finish(state, "rejected", state["stop_reason"])
 
         if last == "judge" and state["latest_run_id"]:
             run = state["metrics_history"][-1]

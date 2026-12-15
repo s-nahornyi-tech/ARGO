@@ -1,0 +1,14 @@
+{
+  "baselines": [
+    {
+      "run": "20261129T223523Z-baseline",
+      "accepted": "2026-11-30",
+      "replaced": "2026-12-03"
+    },
+    {
+      "run": "20261203T154719Z-baseline-k10",
+      "accepted": "2026-12-03",
+      "replaced": null
+    }
+  ]
+}

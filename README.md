@@ -11,9 +11,10 @@ pipeline, which already has the measurement base: a 6,221-article corpus, the
 `evals/runs/`, LLM judges in `evals/judges/` and a tagged baseline in
 `evals/baseline.json`.
 
-> **Status:** scaffold. The graph, shared state, routing and safeguards are
-> real and tested. The Judge reads WixQA-RAG's recorded runs (`ARGO_WIXQA_ROOT`);
-> the Runner and the Optimizer are still deterministic stubs (see [Roadmap](#roadmap)).
+> **Status:** the graph, shared state, routing and safeguards are real and
+> tested. The Judge reads WixQA-RAG's recorded runs (`ARGO_WIXQA_ROOT`), the
+> Optimizer proposes with `gpt-6.1-terra` and the Runner starts WixQA-RAG runs by
+> label. The first full session is recorded under [First session](#first-session).
 
 ## Architecture
 
@@ -62,6 +63,55 @@ Keep latency under 2.5 s."*
    - Target metric up, guarded metrics flat, latency within limit → **adopted**.
    - Otherwise → back to the Optimizer with the failures, until a limit is hit,
      then **rejected** with the best run found so far.
+
+## First session
+
+Session `20261215T113350Z-multi-article`, run in CI on 2026-12-15
+([ARGO workflow run](https://github.com/s-nahornyi-tech/ARGO/actions/runs/49530472230)).
+
+**Goal.** Raise `multi_article_gold_found`, the share of multi-article questions
+of `golden-001` whose gold articles are all retrieved, over the baseline run
+`20261203T154719Z-baseline-k10`, without a median latency above 2.5 s, within
+the cap of 1.50 US dollars and 3 cycles.
+
+**Hypotheses.**
+
+| Cycle | Change | WixQA-RAG run | Verdict |
+|---|---|---|---|
+| 1 | `retrieval.top_k` 10 → 20 | `20261215T113636Z-argo-retrieval-top-k-20` | adopted |
+
+**The run against the baseline.** Share of questions with all gold articles
+retrieved, from each run's `summary.json`:
+
+| | Baseline `…-baseline-k10` | Candidate `…-top-k-20` |
+|---|---|---|
+| Multi-article (41 questions), target | 0.390 (16) | 0.634 (26) |
+| Single-article (159 questions), guarded | 0.786 (125) | 0.830 (132) |
+| All (200 questions) | 0.705 (141) | 0.790 (158) |
+| Median latency, all questions | 1.61 s | 1.53 s |
+| p95 latency, all questions | 2.38 s | 2.55 s |
+| Cost of the WixQA-RAG run | 0.0650 USD | 0.1208 USD |
+
+The latency limit applies to the median; the candidate's p95 is above 2.5 s.
+
+**Decision.** `adopted` after 1 of 3 cycles, stop reason
+"20261215T113636Z-argo-retrieval-top-k-20 beats the baseline". Best run:
+`20261215T113636Z-argo-retrieval-top-k-20`.
+
+**Cost.** The session spent 0.124747 US dollars of the 1.50 cap: 0.12077062 for
+the WixQA-RAG run, the rest for the Optimizer's and the Judge's model calls.
+
+**Trace.** [LangSmith trace `01a2797a-f429-7750-af6a-ad6ad6049da5`](https://eu.smith.langchain.com/o/23c4f590-91d1-49c0-b93e-17c0752106b7/projects/p/8aacc9e1-53bf-489c-8fac-b0da27cfeec2/trace/01a2797a-f429-7750-af6a-ad6ad6049da5)
+(EU instance, project `argo-acceptance`; opening it needs access to that
+workspace) shows the hypothesis, its run and the supervisor's verdict.
+
+**Records.** The run is recorded in WixQA-RAG under
+`evals/runs/20261215T113636Z-argo-retrieval-top-k-20/` on the session's branch
+`012-argo-20261215t113350z-multi-article`
+([WixQA-RAG#52](https://github.com/s-nahornyi-tech/WixQA-RAG/pull/52)). The
+baseline's figures are from `evals/runs/20261203T154719Z-baseline-k10/` on
+WixQA-RAG's `main`. Making the candidate WixQA-RAG's new baseline is the owner's
+decision in WixQA-RAG; ARGO does not change `evals/baseline.json`.
 
 ## Shared state
 
@@ -113,7 +163,7 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
   Without `LANGSMITH_TRACING=true` nothing is sent. How to trace and find
   traces: `.claude/skills/langchain-agent-tracing/SKILL.md` (from
   langchain-ai/langchain-skills, MIT). A trace showing the
-  supervisor reject one hypothesis and adopt the next will be linked here.
+  supervisor decide on a hypothesis is linked under [First session](#first-session).
 
 ## Quick start
 
@@ -167,7 +217,8 @@ written from `docs/templates/experiment.md` before it runs.
 ## Roadmap
 
 - [x] Map the real `evals/baseline.json` and `evals/runs/` schemas from WixQA-RAG.
-- [ ] Experiment Runner: write configs and call the WixQA-RAG CLI via subprocess, parse cost and latency.
+- [x] Experiment Runner: write the config and start its WixQA-RAG run by label, read cost and latency from the record.
 - [x] Judge: read recorded runs, compute Δ per breakdown vs baseline, list lost questions.
-- [ ] Optimizer: LLM reflection over failing questions with a structured hypothesis output, through `langchain-openai`.
-- [ ] LangSmith trace link and graph screenshot in this README.
+- [x] Optimizer: propose one config change per cycle from the failing questions, with `gpt-6.1-terra` through `langchain-openai`.
+- [x] LangSmith trace link of a session in this README ([First session](#first-session)).
+- [ ] Graph screenshot in this README.

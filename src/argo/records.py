@@ -234,6 +234,60 @@ def failing_questions(question_set: QuestionSet, run: RunRecord, kind: str | Non
     ]
 
 
+def target_breakdown(target_metric: str) -> str | None:
+    """``single_article`` or ``multi_article`` when the target metric is that breakdown's
+    ``<breakdown>_gold_found``, else None (all questions)."""
+    for kind in BREAKDOWNS[1:]:
+        if target_metric == f"{kind}_gold_found":
+            return kind
+    return None
+
+
+def read_comparable_run(root: Path, run_id: str, check: RunCheck) -> tuple[RunRecord, QuestionSet]:
+    """A run and its question set, once the run passed ``check``, was made on the record of the
+    question set that is in ``root`` and asked every question of it."""
+    problem = check(root, run_id)
+    if problem:
+        raise RecordsError(f"{run_id} is not compared: {problem}")
+    run = read_run(root, run_id)
+    question_set = read_question_set(root, run.question_set_version)
+    if question_set.fingerprint != run.question_set_fingerprint:
+        raise RecordsError(
+            f"{run_id} is not compared: it was made on another record of the question set "
+            f"{question_set.version} ({run.question_set_fingerprint[:12]}, "
+            f"not {question_set.fingerprint[:12]})"
+        )
+    incomplete = incomplete_reason(run, question_set)
+    if incomplete:
+        raise RecordsError(f"{run_id} is not compared: {incomplete}")
+    return run, question_set
+
+
+def read_baseline(root: Path, target_metric: str, check: RunCheck) -> dict[str, Any]:
+    """The current baseline as the state's ``current_baseline`` holds it: its run id, config,
+    question set, metrics, cost and the failing questions of the target's breakdown."""
+    run_id = current_baseline_run(root)
+    run, question_set = read_comparable_run(root, run_id, check)
+    metrics = metrics_of(run.summary)
+    return {
+        "run_id": run_id,
+        "config_path": run.config_path,
+        "question_set": question_set.version,
+        "question_set_fingerprint": question_set.fingerprint,
+        "metrics": metrics,
+        "cost_usd": metrics["cost_usd"],
+        "failed_question_ids": failing_questions(
+            question_set, run, target_breakdown(target_metric)
+        ),
+    }
+
+
+def no_check(root: Path, run_id: str) -> None:
+    """A run check that passes every run. For records that WixQA-RAG's own check cannot pass,
+    such as the trimmed copy under ``tests/data/wixqa``, and for the stub team, which decides
+    nothing on them."""
+
+
 def wixqa_run_check(root: Path, run_id: str) -> str | None:
     """WixQA-RAG's own ``run check`` of one run, in the checkout at ``root``. None when it
     passed, otherwise the reason. It reads records only and costs nothing."""

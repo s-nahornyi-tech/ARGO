@@ -124,7 +124,8 @@ Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
 uv sync --locked
 uv run pytest -q
 
-# end-to-end dry run with stub agents and an example baseline
+# end-to-end dry run with stub agents on the baseline of tests/data/wixqa,
+# a trimmed copy of WixQA-RAG's records
 uv run argo "Improve multi-article recall without exceeding 2.5s latency"
 
 # judge a recorded WixQA-RAG run against the current baseline, at no cost
@@ -149,8 +150,6 @@ src/argo/
     base.py         Agent protocol and Team
     stubs.py        deterministic Runner, Judge and Optimizer stand-ins
   cli.py            `argo` command
-examples/
-  baseline.example.json   input of the stub team, not WixQA-RAG's schema or numbers
 tests/
   test_guards.py    cost cap, iteration limit, acceptance rule
   test_graph.py     end-to-end routing with scripted judge results

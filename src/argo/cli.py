@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import os
 from pathlib import Path
 
@@ -17,12 +16,15 @@ from argo.session import run_session, session_id
 from argo.settings import ArgoSettings
 from argo.state import initial_state
 
+# A trimmed copy of WixQA-RAG's records (tests/data/wixqa/README.md): the baseline of the stub team
+# when no WixQA-RAG checkout is given.
+STUB_RECORDS = Path("tests/data/wixqa")
+
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="argo", description=__doc__)
     p.add_argument("hypothesis", help="goal in plain language")
     p.add_argument("--target-metric", default="multi_article_gold_found")
-    p.add_argument("--baseline", type=Path, default=Path("examples/baseline.example.json"))
     p.add_argument("--cost-cap", type=float, default=1.50)
     p.add_argument("--max-iterations", type=int, default=3)
     p.add_argument("--max-latency", type=float, default=2.5)
@@ -31,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=os.environ.get("ARGO_WIXQA_ROOT") or None,
         help="WixQA-RAG checkout whose records the Judge reads (default: $ARGO_WIXQA_ROOT); "
-        "without it the stub team runs on --baseline",
+        f"without --replay the stub team reads only its baseline, by default from {STUB_RECORDS}",
     )
     p.add_argument(
         "--replay",
@@ -63,12 +65,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         baseline: dict = {}  # the Judge reads it from evals/baseline.json
     else:
-        if not args.baseline.is_file():
-            p.error(
-                f"baseline file not found: {args.baseline} "
-                "(run from the repo root or pass --baseline)"
-            )
-        baseline = json.loads(args.baseline.read_text())
+        root = args.wixqa_root or STUB_RECORDS
+        if not (root / "evals").is_dir():
+            p.error(f"no WixQA-RAG records at {root} (run from the repo root or pass --wixqa-root)")
+        try:
+            # The stub team decides nothing on these records, so no run check is needed.
+            baseline = records.read_baseline(root, args.target_metric, check=records.no_check)
+        except records.RecordsError as error:
+            p.error(str(error))
         team = stub_team()
     sid = session_id(args.name or args.target_metric)
     print(f"session {sid}")

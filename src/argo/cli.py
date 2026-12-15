@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 
@@ -15,6 +16,8 @@ from argo.graph import build_graph
 from argo.session import run_session, session_id
 from argo.settings import ArgoSettings
 from argo.state import initial_state
+from argo.wixqa.approval import Approver, ConsoleApprover, LabelApprover
+from argo.wixqa.github import GitHubWixQA
 
 # A trimmed copy of WixQA-RAG's records (tests/data/wixqa/README.md): the baseline of the stub team
 # when no WixQA-RAG checkout is given.
@@ -45,6 +48,28 @@ def main(argv: list[str] | None = None) -> int:
         "--name",
         help="short name of the session id (default: the target metric)",
     )
+    p.add_argument(
+        "--live",
+        action="store_true",
+        help="the real team: the Optimizer and the Judge call their models and the Runner starts "
+        "WixQA-RAG runs, each only after a yes for it. Needs OPENAI_API_KEY, ARGO_WIXQA_TOKEN "
+        "and --wixqa-root, a clean git clone of WixQA-RAG that the session moves to its branch",
+    )
+    p.add_argument(
+        "--approve",
+        choices=("console", "label"),
+        default="console",
+        help="how a live run gets its yes: typed on this terminal, or the label run:<name> put "
+        "on WixQA-RAG's pull request by the owner or by an agent after the owner's yes",
+    )
+    p.add_argument(
+        "--approval-timeout",
+        type=float,
+        default=40.0,
+        metavar="MINUTES",
+        help="with --approve label: how long to wait for the label before it counts as a no",
+    )
+    p.add_argument("--summary", type=Path, help="write the session's output as JSON here")
     args = p.parse_args(argv)
 
     settings = ArgoSettings(
@@ -52,6 +77,12 @@ def main(argv: list[str] | None = None) -> int:
         max_iterations=args.max_iterations,
         max_latency_s=args.max_latency,
     )
+    if args.live:
+        if args.replay:
+            p.error("--live and --replay exclude each other")
+        if args.wixqa_root is None or not (Path(args.wixqa_root) / ".git").exists():
+            p.error("--live needs --wixqa-root (or ARGO_WIXQA_ROOT), a git clone of WixQA-RAG")
+        return _live(args, settings)
     if args.replay:
         # No Runner starts WixQA-RAG runs yet: the Judge reads recorded ones.
         if args.wixqa_root is None:
@@ -83,4 +114,41 @@ def main(argv: list[str] | None = None) -> int:
     for m in final["messages"]:
         print(f"[{getattr(m, 'name', None) or m.type}] {m.content}")
     print(f"\nspent ${final['total_cost_spent']:.2f}, iterations {final['iteration_count']}")
+    return 0 if final["decision"] == "adopted" else 1
+
+
+def _live(args: argparse.Namespace, settings: ArgoSettings) -> int:
+    from argo.live import live_team, summarize
+
+    sid = session_id(args.name or args.target_metric)
+    print(f"session {sid}", flush=True)
+    repo = GitHubWixQA()
+    approver: Approver = (
+        LabelApprover(repo, timeout_s=args.approval_timeout * 60)
+        if args.approve == "label"
+        else ConsoleApprover()
+    )
+    root = Path(args.wixqa_root)
+    live = live_team(settings, sid, root, repo, approver)
+    state = initial_state(args.hypothesis, args.target_metric, {})
+    trace: dict = {}
+
+    def summary_of(final):
+        return summarize(final, settings, sid, live.runner)
+
+    final = run_session(
+        build_graph(live.team, settings),
+        state,
+        sid,
+        settings,
+        extra_outputs=lambda final: {"summary": summary_of(final)},
+        trace_info=trace,
+    )
+    for m in final["messages"]:
+        print(f"[{getattr(m, 'name', None) or m.type}] {m.content}")
+    summary = summary_of(final) | {"trace": trace}
+    text = json.dumps(summary, indent=2, ensure_ascii=False)
+    print(f"\nsession output:\n{text}")
+    if args.summary:
+        args.summary.write_text(text + "\n")
     return 0 if final["decision"] == "adopted" else 1

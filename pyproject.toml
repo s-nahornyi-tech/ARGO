@@ -29,7 +29,8 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = ["--strict-markers"]
 markers = [
-    "paid: calls a model provider and spends money; runs only for the label acceptance:paid",
+    "paid: calls a model provider and spends money; runs only for a label of the workflow acceptance",
+    "session: a whole ARGO session; runs only for the label acceptance:session, never for acceptance:paid",
 ]
 
 [tool.ruff]

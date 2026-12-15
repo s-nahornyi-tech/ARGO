@@ -295,7 +295,10 @@ def no_check(root: Path, run_id: str) -> None:
 def wixqa_run_check(root: Path, run_id: str) -> str | None:
     """WixQA-RAG's own ``run check`` of one run, in the checkout at ``root``. None when it
     passed, otherwise the reason. It reads records only and costs nothing."""
-    command = ["uv", "run", "--frozen", "python", "-m", "wixqa_rag", "run", "check"]
+    # WixQA-RAG pins its own range of uv versions; ARGO_WIXQA_UV names a uv in that range when
+    # the one on PATH is not (the workflow acceptance installs one).
+    uv = os.environ.get("ARGO_WIXQA_UV") or "uv"
+    command = [uv, "run", "--frozen", "python", "-m", "wixqa_rag", "run", "check"]
     try:
         done = subprocess.run(
             [*command, "--run", run_id],

@@ -75,10 +75,18 @@ jobs:
           path: wixqa-rag
           persist-credentials: false
 
+      # WixQA-RAG pins its own range of uv versions (tool.uv.required-version); a uv in that range
+      # is installed apart from ARGO's, and ARGO_WIXQA_UV names it for WixQA-RAG's run check.
       - name: Install WixQA-RAG from its lock file
         if: ${{ github.event.label.name == 'acceptance:session' }}
-        working-directory: wixqa-rag
-        run: uv sync --locked
+        run: |
+          range="$(python3 -c 'import tomllib; print(tomllib.load(open("wixqa-rag/pyproject.toml", "rb"))["tool"]["uv"]["required-version"])')"
+          uv venv --quiet "${RUNNER_TEMP}/wixqa-uv"
+          uv pip install --quiet --python "${RUNNER_TEMP}/wixqa-uv" "uv${range}"
+          wixqa_uv="${RUNNER_TEMP}/wixqa-uv/bin/uv"
+          "${wixqa_uv}" --version
+          (cd wixqa-rag && "${wixqa_uv}" sync --locked)
+          echo "ARGO_WIXQA_UV=${wixqa_uv}" >> "${GITHUB_ENV}"
 
       # The only step that receives the keys. Its output goes to a file only, and is published by
       # the next step after the search for the keys.

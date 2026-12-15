@@ -452,7 +452,7 @@ def test_wixqa_run_check_gets_no_key(monkeypatch, tmp_path):
     seen: dict = {}
 
     def fake_run(command, **kwargs):
-        seen.update(kwargs["env"])
+        seen.update(kwargs["env"], command=command)
         return subprocess.CompletedProcess(command, 0, stdout="run check: passed\n", stderr="")
 
     for name in records.SECRET_VARS:
@@ -462,3 +462,7 @@ def test_wixqa_run_check_gets_no_key(monkeypatch, tmp_path):
     assert records.wixqa_run_check(tmp_path, "r") is None
     assert not set(records.SECRET_VARS) & set(seen)
     assert seen["PATH_FOR_TEST"] == "kept"
+    assert seen["command"][0] == "uv"
+    monkeypatch.setenv("ARGO_WIXQA_UV", "/opt/uv-0.11/uv")
+    records.wixqa_run_check(tmp_path, "r")
+    assert seen["command"][0] == "/opt/uv-0.11/uv"

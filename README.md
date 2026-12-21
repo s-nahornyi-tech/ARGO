@@ -1,117 +1,214 @@
 # ARGO: Autonomous RAG Graph Optimizer
 
-ARGO is a team of agents, coordinated by a LangGraph supervisor, that turns RAG
-evaluation from "run a script, read a table, guess the next change" into a
-closed loop: analyse failures, propose a change, run it, judge it, and either
-adopt it or try again, within a hard budget.
+ARGO searches for configuration changes to the [WixQA-RAG](https://github.com/s-nahornyi-tech/WixQA-RAG)
+pipeline that improve its metrics on the golden set `golden-001` (200 questions over a corpus of
+6,221 Wix help articles), within hard limits on cost, iterations and latency. A team of agents
+under a LangGraph supervisor analyses failures, proposes one change, runs it, judges it against
+the baseline, and adopts it or tries again. Every decision names the recorded run behind it.
 
-It is built to drive the WixQA-RAG
-pipeline, which already has the measurement base: a 6,221-article corpus, the
-200-question `golden-001` set, configs in `evals/configs/`, runs in
-`evals/runs/`, LLM judges in `evals/judges/` and a tagged baseline in
-`evals/baseline.json`.
+- [Results on golden-001](#results-on-golden-001)
+- [How a decision is made](#how-a-decision-is-made)
+- [Cost control](#cost-control)
+- [Rejected experiments: regressions caught before adoption](#rejected-experiments-regressions-caught-before-adoption)
+- [Quick start](#quick-start)
+- [Records](#records)
 
-> **Status:** the graph, shared state, routing and safeguards are real and
-> tested. The Judge reads WixQA-RAG's recorded runs (`ARGO_WIXQA_ROOT`), the
-> Optimizer proposes with `gpt-6.1-terra` and the Runner starts WixQA-RAG runs by
-> label. The first full session is recorded under [First session](#first-session).
+## Results on golden-001
 
-## Architecture
+### ARGO's first session: retrieval of multi-article questions
 
+Session `20261215T113350Z-multi-article` was given the goal *"raise the share of multi-article
+questions whose gold articles all reach the generator, without median latency above 2.5 s"*.
+In its first cycle the Optimizer proposed `retrieval.top_k` 10 → 20, the Runner measured it, and
+the Supervisor adopted it.
+
+| | Baseline `top_k` 10 | ARGO candidate `top_k` 20 | Change |
+|---|---:|---:|---:|
+| **Multi-article, all gold articles found** (41 questions, target) | 16 (39.0 %) | **26 (63.4 %)** | **+10** |
+| Single-article, gold article found (159 questions, guarded) | 125 (78.6 %) | 132 (83.0 %) | +7 |
+| All questions (200) | 141 (70.5 %) | 158 (79.0 %) | +17 |
+| Median latency | 1.61 s | 1.53 s | −0.08 s |
+| Cost of the WixQA-RAG run | $0.065 | $0.121 | +$0.056 |
+| **Cost of the whole session** | | **$0.125 of the $1.50 cap** | 1 of 3 cycles |
+
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+        plotColorPalette: "#4C78A8, #E45756"
+---
+xychart-beta
+    title "Multi-article questions with every gold article retrieved (of 41)"
+    x-axis ["Baseline top_k 10", "ARGO: top_k 20"]
+    y-axis "Questions" 0 --> 41
+    bar [16, 26]
 ```
-                     ┌──────────────────────────┐
-                     │    LangGraph Supervisor  │
-                     │   (orchestrator, router) │
-                     └─────────────┬────────────┘
-                                   │
-         ┌─────────────────────────┼─────────────────────────┐
-         ▼                         ▼                         ▼
-┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
-│  Experiment      │     │  RAG Judge &     │     │  Prompt & Arch   │
-│  Runner Agent    │     │  Metric Agent    │     │  Optimizer Agent │
-└──────────────────┘     └──────────────────┘     └──────────────────┘
+
+The candidate's p95 latency is 2.55 s; the limit applies to the median.
+
+### Answer quality: the latest experiments on the pipeline
+
+The pipeline has since moved on to a larger embedding model, and its answers are now judged on
+*correct* by a calibrated LLM judge (`judge-002`, TPR 100 of 100 and TNR 95 of 100 on its
+calibration set). The current reference answers **98 of 200** questions correctly. The three
+experiments below were each one change against that reference, measured by a full run on
+`golden-001` and judged. They were made in WixQA-RAG under the same one-change rule and acceptance
+thresholds that ARGO enforces, not by an ARGO session: an ARGO session today scores retrieval
+metrics and does not judge answers.
+
+| Experiment | Change against the reference | Correct (of 200) | "No answer" | Run cost | Decision |
+|---|---|---:|---:|---:|---|
+| Reference | `top_k` 20, no article selection | **98** | 11 | $0.132 | current baseline config |
+| Neighbor passages ±1 | the passage before and after each passage | 97 | 14 | $0.203 | not adopted |
+| 30 passages | `top_k` 20 → 30 | 97 | 17 | $0.190 | not adopted |
+| 40 passages | `top_k` 20 → 40 | 92 | 12 | $0.247 | not adopted |
+
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+        plotColorPalette: "#4C78A8, #E45756"
+---
+xychart-beta
+    title "Correct answers on golden-001 (of 200), reference = 98"
+    x-axis ["Reference", "Neighbors ±1", "30 passages", "40 passages"]
+    y-axis "Correct answers" 85 --> 100
+    bar [98, 97, 97, 92]
+    line [98, 98, 98, 98]
 ```
 
-Every worker returns to the supervisor, and only the supervisor decides what
-happens next.
+The bars are the judged runs; the red line is the reference of 98. The axis starts at 85. None of the three changes cleared
+the bar of +2 correct answers (+0.01), so the baseline config stays as it is.
 
-| Agent | Responsibility | Tools (planned) |
+## How a decision is made
+
+```mermaid
+flowchart LR
+    G([Goal in plain words]) --> S
+    S{{"Supervisor<br/>plain code, no model"}}
+    S -->|"1 · analyse the baseline"| J["Judge<br/>reads recorded runs,<br/>lists failing questions"]
+    J --> S
+    S -->|"2 · propose"| O["Optimizer<br/>gpt-6.1-terra<br/>one parameter per cycle"]
+    O --> S
+    S -->|"3 · measure"| R["Runner<br/>starts a WixQA-RAG run<br/>after the owner's yes"]
+    R --> S
+    S -->|"4 · judge the run"| J
+    S -->|"gain, no regression,<br/>latency within limit"| A([adopted])
+    S -->|"cap or cycle limit reached"| X([rejected, best run reported])
+```
+
+- **No config is accepted without a run.** The Optimizer only proposes. A candidate is adopted
+  only from the metrics of its recorded WixQA-RAG run, compared with the baseline run.
+- **The decision is code, not a model.** Routing, spending, adopting and stopping are
+  deterministic functions in `src/argo/supervisor.py` and `src/argo/guards.py`, covered by tests.
+- **One change per experiment,** always compared with the baseline, never with the previous
+  candidate, so every gain can be traced to one parameter.
+- **Every metric in three breakdowns:** all, single-article and multi-article questions. A gain
+  on the target that costs single-article questions is not a gain.
+- **Every session is traced** in LangSmith, and its verdict names its run.
+
+| Agent | Role | Model |
 |---|---|---|
-| **Supervisor** | Takes the developer's goal, routes between agents, enforces the cost cap and iteration limit, decides `adopted` or `rejected`. | None. Plain, deterministic code, no model. |
-| **Experiment Runner** | Writes a config to `evals/configs/`, runs `python -m wixqa_rag run ...` on `golden-001`, stores output in `evals/runs/`, records cost and latency. | Project CLI, JSON config editing. |
-| **RAG Judge & Metric Evaluator** | Runs the calibrated judge from `evals/judges/`, compares against the `baseline` tag, breaks results down by single- vs multi-article, tracks "No answer" and hallucination, and samples questions the baseline passed but the new run failed. | Judge CLI, baseline file. |
-| **Prompt & Arch Optimizer** | Reflects on the failing questions and proposes the next change: generator prompt, chunking, RRF weights, `k`, reranking, or a patch to `src/`. | LLM reflection. |
+| Supervisor | Routes between agents, enforces limits, decides `adopted` or `rejected` | none |
+| Runner | Writes the candidate config to a WixQA-RAG branch and starts its run by label | none |
+| Judge | Reads the run's records, computes Δ against the baseline per breakdown, lists lost questions | `gpt-6-luna`, only to explain failures |
+| Optimizer | Proposes the next one-parameter change from the failing questions | `gpt-6.1-terra` |
 
-The supervisor's routing is intentionally not an LLM call. Agents may be as
-creative as they like, but the decision to spend more money or stop is plain
-code that is unit-tested.
+What the Optimizer may change today: `retrieval.top_k` (1 to 50), `retrieval.method`
+(`dense`, `hybrid-rrf-v1`), `reranking.enabled` (`false`, `ce-minilm-l6-n50`) and `index`
+(`wixqa-001`, `wixqa-002`). Models, prompts and generation stay as in the baseline.
 
-## Workflow
+## Cost control
 
-Example goal: *"Improve multi-article questions; accuracy there is only 39%.
-Keep latency under 2.5 s."*
-
-1. **Supervisor → Judge.** Read the `Baseline (10 passages)` metrics and
-   sample the multi-article questions that fail.
-2. **Supervisor → Optimizer.** Study the failures and propose a change, for
-   example retrieve 20 passages then rerank, or change the passage prefix.
-3. **Supervisor → Runner.** Write `exp-k20-rerank.json`, run it on
-   `golden-001`, report cost and latency.
-4. **Supervisor → Judge.** Score the run, compute Δ vs baseline, and check
-   that single-article questions did not regress.
-5. **Supervisor decides.**
-   - Target metric up, guarded metrics flat, latency within limit → **adopted**.
-   - Otherwise → back to the Optimizer with the failures, until a limit is hit,
-     then **rejected** with the best run found so far.
-
-## First session
-
-Session `20261215T113350Z-multi-article`, run in CI on 2026-12-15
-([ARGO workflow run](https://github.com/s-nahornyi-tech/ARGO/actions/runs/49530472230)).
-
-**Goal.** Raise `multi_article_gold_found`, the share of multi-article questions
-of `golden-001` whose gold articles are all retrieved, over the baseline run
-`20261203T154719Z-baseline-k10`, without a median latency above 2.5 s, within
-the cap of 1.50 US dollars and 3 cycles.
-
-**Hypotheses.**
-
-| Cycle | Change | WixQA-RAG run | Verdict |
-|---|---|---|---|
-| 1 | `retrieval.top_k` 10 → 20 | `20261215T113636Z-argo-retrieval-top-k-20` | adopted |
-
-**The run against the baseline.** Share of questions with all gold articles
-retrieved, from each run's `summary.json`:
-
-| | Baseline `…-baseline-k10` | Candidate `…-top-k-20` |
+| Limit | Value | Where it is enforced |
 |---|---|---|
-| Multi-article (41 questions), target | 0.390 (16) | 0.634 (26) |
-| Single-article (159 questions), guarded | 0.786 (125) | 0.830 (132) |
-| All (200 questions) | 0.705 (141) | 0.790 (158) |
-| Median latency, all questions | 1.61 s | 1.53 s |
-| p95 latency, all questions | 2.38 s | 2.55 s |
-| Cost of the WixQA-RAG run | 0.0650 USD | 0.1208 USD |
+| Cost cap of one session | $1.50 | The Supervisor checks spend before every step and does not start a cycle whose estimated cost would cross the cap |
+| Cycles per session | 3 | Supervisor; a LangGraph recursion limit derived from it is a second line of defence |
+| Latency for adoption | median ≤ 2.5 s | Acceptance rule |
+| Gain on the target metric | ≥ +0.01 | Acceptance rule |
+| Drop on single-article questions | ≤ 0.01 | Acceptance rule |
+| Model spend on the Judge's explanations | ≤ $0.01 per judging | Judge; the Runner reserves it before starting a run |
+| Paid runs | the owner's yes to each run | Runner waits for the label `run:<name>` (40 min), no label means no run and the end of the session |
 
-The latency limit applies to the median; the candidate's p95 is above 2.5 s.
+These values were chosen as starting points, without a run. Defined in `ArgoSettings`
+(`src/argo/settings.py`).
 
-**Decision.** `adopted` after 1 of 3 cycles, stop reason
-"20261215T113636Z-argo-retrieval-top-k-20 beats the baseline". Best run:
-`20261215T113636Z-argo-retrieval-top-k-20`.
+What was actually spent:
 
-**Cost.** The session spent 0.124747 US dollars of the 1.50 cap: 0.12077062 for
-the WixQA-RAG run, the rest for the Optimizer's and the Judge's model calls.
+| | Spent | Limit |
+|---|---:|---:|
+| ARGO session `20261215T113350Z-multi-article` | $0.125 | $1.50 |
+| WixQA-RAG experiments on neighbor passages, 30 and 40 passages (runs and judgings) | $1.92 | $3.00 |
 
-**Trace.** [LangSmith trace `01a2797a-f429-7750-af6a-ad6ad6049da5`](https://eu.smith.langchain.com/o/23c4f590-91d1-49c0-b93e-17c0752106b7/projects/p/8aacc9e1-53bf-489c-8fac-b0da27cfeec2/trace/01a2797a-f429-7750-af6a-ad6ad6049da5)
-(EU instance, project `argo-acceptance`; opening it needs access to that
-workspace) shows the hypothesis, its run and the supervisor's verdict.
+The $1.92 includes $0.246 for a first attempt of the 40-passage run that completed but was not
+recorded (its branch moved while it ran); the result rests on the second attempt.
 
-**Records.** The run is recorded in WixQA-RAG under
-`evals/runs/20261215T113636Z-argo-retrieval-top-k-20/` on the session's branch
-`012-argo-20261215t113350z-multi-article`
-([WixQA-RAG#52](https://github.com/s-nahornyi-tech/WixQA-RAG/pull/52)). The
-baseline's figures are from `evals/runs/20261203T154719Z-baseline-k10/` on
-WixQA-RAG's `main`. Making the candidate WixQA-RAG's new baseline is the owner's
-decision in WixQA-RAG; ARGO does not change `evals/baseline.json`.
+## Rejected experiments: regressions caught before adoption
+
+Each of these changes looked promising before its run, and each was predicted to add 2 to 8
+correct answers (an estimate, without a run). The runs showed otherwise, and the acceptance
+rule rejected them before they reached the baseline.
+
+| Experiment | What the run showed | Why it was rejected |
+|---|---|---|
+| **Neighbor passages ±1** | Correct 97 vs 98; single-article 86 vs 88; "no answer" 14 vs 11; context +58 % tokens; cost $0.203 vs $0.132 (+54 %) | No gain; single-article fell by more than 0.01; more questions left unanswered |
+| **30 passages** | Correct 97 vs 98; "no answer" 17 vs 11; cost $0.190 | No gain of +2 |
+| **40 passages** | Correct 92 vs 98; single-article 80 vs 88; cost $0.247; p95 latency 5.77 s vs 3.55 s | Correct fell by 6; single-article fell by 8 of 159 |
+
+More passages put more gold articles in front of the generator (every gold article present for
+**172 → 183 → 188** of 200 questions at 20, 30 and 40 passages), yet correct answers did not rise.
+A retrieval metric alone would have counted this as a gain; judging the answers caught the
+regression. Gained and lost questions roughly cancel (15 gained / 16 lost at 30 passages, sign
+test p = 1.0), so the measured differences are mostly the variation of generation between runs,
+and none is large enough to justify a dearer pipeline.
+
+## Quick start
+
+[uv](https://docs.astral.sh/uv/) manages the environment; `uv.lock` is the lock file and
+`.python-version` names the Python version (3.14).
+
+```bash
+uv sync --locked
+uv run pytest -q
+
+# end-to-end dry run with stub agents, at no cost, on a trimmed copy of WixQA-RAG's records
+uv run argo "Improve multi-article recall without exceeding 2.5s latency"
+
+# judge a recorded WixQA-RAG run against the current baseline, at no cost
+ARGO_WIXQA_ROOT=../WixQA-RAG uv run argo "Improve multi-article recall" \
+    --replay 20261130T080441Z-exp-rerank-n50 --max-iterations 1
+```
+
+A live session uses the real team: the Optimizer and the Judge call their models, and the Runner
+starts each WixQA-RAG run only after a yes for that run, typed on the terminal or, with
+`--approve label`, given as the label `run:<name>` on the session's WixQA-RAG pull request. It
+needs `OPENAI_API_KEY`, `ARGO_WIXQA_TOKEN` and a clean clone of WixQA-RAG. In CI it runs under
+the label `acceptance:session`.
+
+```bash
+uv run argo "Raise multi-article recall without median latency above 2.5 s" \
+    --live --wixqa-root ../WixQA-RAG --name multi-article --summary session.json
+```
+
+The CLI exits with 0 when a config is adopted and 1 when the loop stops without one.
+
+## Records
+
+Every number above comes from a recorded run; ARGO reads these records and never edits them.
+
+| What | Record |
+|---|---|
+| ARGO session `20261215T113350Z-multi-article` | [CI run](https://github.com/s-nahornyi-tech/ARGO/actions/runs/49530472230), [LangSmith trace `01a2797a…`](https://eu.smith.langchain.com/o/23c4f590-91d1-49c0-b93e-17c0752106b7/projects/p/8aacc9e1-53bf-489c-8fac-b0da27cfeec2/trace/01a2797a-f429-7750-af6a-ad6ad6049da5) (EU instance, project `argo-acceptance`, needs access to that workspace) |
+| Its candidate run `20261215T113636Z-argo-retrieval-top-k-20` | WixQA-RAG branch [`012-argo-20261215t113350z-multi-article`](https://github.com/s-nahornyi-tech/WixQA-RAG/tree/012-argo-20261215t113350z-multi-article/evals/runs/20261215T113636Z-argo-retrieval-top-k-20), [WixQA-RAG#52](https://github.com/s-nahornyi-tech/WixQA-RAG/pull/52) |
+| Its baseline `20261203T154719Z-baseline-k10` | [`evals/runs/`](https://github.com/s-nahornyi-tech/WixQA-RAG/tree/main/evals/runs/20261203T154719Z-baseline-k10) on WixQA-RAG `main` |
+| Reference of 98, `20261217T052126Z-exp-noselect-large` | [`evals/runs/`](https://github.com/s-nahornyi-tech/WixQA-RAG/tree/main/evals/runs/20261217T052126Z-exp-noselect-large), judging `20261217T053234Z-judge-002-noselect` |
+| 30 and 40 passages | [`specs/028-exp-more-passages/experiment.md`](https://github.com/s-nahornyi-tech/WixQA-RAG/blob/main/specs/028-exp-more-passages/experiment.md); runs `20261218T060835Z-exp-passages-k30`, `20261218T064925Z-exp-passages-k40` |
+| Neighbor passages ±1 | [`specs/027-exp-neighbor-passages/experiment.md`](https://github.com/s-nahornyi-tech/WixQA-RAG/blob/027-exp-neighbor-passages/specs/027-exp-neighbor-passages/experiment.md) on branch `027-exp-neighbor-passages` (not yet on WixQA-RAG `main`); run `20261218T060332Z-exp-neighbor-passages` |
+
+Making a candidate WixQA-RAG's new baseline is the owner's decision in WixQA-RAG; ARGO does not
+change `evals/baseline.json`.
 
 ## Shared state
 
@@ -128,7 +225,6 @@ class EvaluationState(TypedDict):
     total_cost_spent: float            # cumulative $
     iteration_count: int               # completed optimize -> run -> judge cycles
     next_node: str                     # runner | judge | optimizer | FINISH
-    # added so routing and stopping are explicit
     hypothesis: str
     candidate: dict | None             # optimizer's proposed change
     last_node: str                     # which agent just ran
@@ -138,65 +234,16 @@ class EvaluationState(TypedDict):
     stop_reason: str
 ```
 
-## Safeguards
+## Tracing
 
-Defined in `ArgoSettings` (`src/argo/settings.py`) and enforced in
-`src/argo/guards.py`:
-
-- **Cost cap.** Default $1.50 for a whole session. The supervisor checks spend
-  before every dispatch, and will not start a new cycle if the estimated cost of
-  that cycle would cross the cap. When it stops, it reports the best run found.
-- **Loop control.** At most 3 optimize → run → judge cycles by default. A
-  LangGraph `recursion_limit` derived from that number is a second line of
-  defence.
-- **Acceptance rule.** A run is adopted only if the target metric gains at
-  least `min_improvement`, no guarded metric (by default
-  `single_article_gold_found`) drops more than `max_regression`, and latency
-  stays within `max_latency_s`.
-- **Traceability.** Every session gets an id, its start time in UTC and a short
-  name, for example `20261219T101500Z-multi-article`, the form of `Run:` in a
-  pull request. With the LangSmith variables of `.env.example` exported in the
-  shell (ARGO does not read `.env` itself), the session is traced to the
-  LangSmith agent `my-github-agent`, environment `local`, in the EU region,
-  under that id, tagged `target:<metric>` and `verdict:<decision>`, with every
-  supervisor decision and agent step inside, and flushed before the CLI exits.
-  Without `LANGSMITH_TRACING=true` nothing is sent. How to trace and find
-  traces: `.claude/skills/langchain-agent-tracing/SKILL.md` (from
-  langchain-ai/langchain-skills, MIT). A trace showing the
-  supervisor decide on a hypothesis is linked under [First session](#first-session).
-
-## Quick start
-
-[uv](https://docs.astral.sh/uv/) manages the environment; `uv.lock` is the lock file and
-`.python-version` names the Python version.
-
-```bash
-uv sync --locked
-uv run pytest -q
-
-# end-to-end dry run with stub agents on the baseline of tests/data/wixqa,
-# a trimmed copy of WixQA-RAG's records
-uv run argo "Improve multi-article recall without exceeding 2.5s latency"
-
-# judge a recorded WixQA-RAG run against the current baseline, at no cost
-ARGO_WIXQA_ROOT=../WixQA-RAG uv run argo "Improve multi-article recall" \
-    --replay 20261130T080441Z-exp-rerank-n50 --max-iterations 1
-```
-
-A live session (issue #11) uses the real team: the Optimizer and the Judge call their models,
-and the Runner starts each WixQA-RAG run only after a yes for that run, typed on the terminal or,
-with `--approve label`, given as the label `run:<name>` on the session's WixQA-RAG pull request.
-It needs `OPENAI_API_KEY`, `ARGO_WIXQA_TOKEN` and a clean clone of WixQA-RAG, which the session
-moves to its WixQA-RAG branch to read the runs recorded there. In CI it runs under the label
-`acceptance:session`.
-
-```bash
-uv run argo "Raise multi-article recall without median latency above 2.5 s" \
-    --live --wixqa-root ../WixQA-RAG --name multi-article --summary session.json
-```
-
-The CLI exits with 0 when a config is adopted and 1 when the loop stops
-without one.
+Every session gets an id, its start time in UTC and a short name, for example
+`20261219T101500Z-multi-article`, the form of `Run:` in a pull request. With the LangSmith
+variables of `.env.example` exported in the shell (ARGO does not read `.env` itself), the session
+is traced to the LangSmith agent `my-github-agent`, environment `local`, in the EU region, under
+that id, tagged `target:<metric>` and `verdict:<decision>`, with every supervisor decision and
+agent step inside, and flushed before the CLI exits. Without `LANGSMITH_TRACING=true` nothing is
+sent. How to trace and find traces: `.claude/skills/langchain-agent-tracing/SKILL.md` (from
+langchain-ai/langchain-skills, MIT).
 
 ## Layout
 
@@ -208,14 +255,13 @@ src/argo/
   supervisor.py     routing and stop decisions
   graph.py          LangGraph wiring and recursion limit
   session.py        session id and LangSmith trace of a session
-  agents/
-    base.py         Agent protocol and Team
-    stubs.py        deterministic Runner, Judge and Optimizer stand-ins
+  costs.py          prices and cost estimates
+  live.py           the live team
+  records.py        reading WixQA-RAG run records
+  agents/           Runner, Judge, Optimizer, their stubs and replay
+  wixqa/            WixQA-RAG branches, configs, approval labels and records
   cli.py            `argo` command
-tests/
-  test_guards.py    cost cap, iteration limit, acceptance rule
-  test_graph.py     end-to-end routing with scripted judge results
-  test_session.py   session id and tracing against a mock LangSmith client
+tests/              guards, graph routing, sessions, records; tests/data/wixqa holds trimmed records
 ```
 
 ## Contributing
@@ -232,5 +278,5 @@ written from `docs/templates/experiment.md` before it runs.
 - [x] Experiment Runner: write the config and start its WixQA-RAG run by label, read cost and latency from the record.
 - [x] Judge: read recorded runs, compute Δ per breakdown vs baseline, list lost questions.
 - [x] Optimizer: propose one config change per cycle from the failing questions, with `gpt-6.1-terra` through `langchain-openai`.
-- [x] LangSmith trace link of a session in this README ([First session](#first-session)).
+- [x] LangSmith trace link of a session in this README ([Records](#records)).
 - [ ] Graph screenshot in this README.

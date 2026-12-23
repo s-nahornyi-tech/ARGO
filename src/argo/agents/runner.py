@@ -25,7 +25,7 @@ from langchain_core.messages import AIMessage
 from argo.guards import can_afford_wixqa_run
 from argo.settings import ArgoSettings
 from argo.state import EvaluationState
-from argo.wixqa.approval import Approver, RunRequest
+from argo.wixqa.approval import Approver, RunRequest, shorten
 from argo.wixqa.config import (
     CandidateError,
     apply_change,
@@ -120,12 +120,15 @@ class WixQARunner:
             return self._fail(
                 state,
                 f"${left:.2f} left of the ${s.cost_cap_usd:.2f} cap does not cover "
-                f"WixQA-RAG's run budget of ${s.wixqa_run_budget_usd:.2f} plus the Judge's "
+                f"WixQA-RAG's run budget of ${s.wixqa_run_budget_usd:.2f}"
+                + (f", its judging's ${s.judging_budget_usd:.2f}" if s.judging_budget_usd else "")
+                + " plus the Judge's "
                 f"explanation reserve of ${s.judge_explain_reserve_usd:.2f}",
                 ends_session=True,
             )
 
-        name = run_name(parameter, value)
+        # A closed list names its options; a value such as a prompt makes no readable name.
+        name = state["candidate"].get("name") or run_name(parameter, value)
         config_path = f"evals/configs/{name}.json"
         try:
             baseline_run, baseline_config, baseline = self._baseline()
@@ -243,7 +246,8 @@ class WixQARunner:
             "last_node": "runner",
             "messages": [
                 AIMessage(
-                    content=f"Finished {outcome.run_id} ({parameter}: {old_value} -> {value}): "
+                    content=f"Finished {outcome.run_id} "
+                    f"({parameter}: {shorten(old_value)} -> {shorten(value)}): "
                     f"${outcome.cost_usd:.4f}, median latency {outcome.latency_median_s:.2f}s, "
                     f"{result.url}.",
                     name="runner",

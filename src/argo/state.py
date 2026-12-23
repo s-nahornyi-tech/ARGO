@@ -20,6 +20,8 @@ class RunEvaluation(TypedDict):
     failed_question_ids: list[str]  # baseline passed, this run failed
     gained_question_ids: NotRequired[list[str]]  # baseline failed, this run passed
     compared: NotRequired[int]  # questions compared with the baseline
+    judging_id: NotRequired[str]  # the judging behind the counts of correct answers
+    causes: NotRequired[dict[str, int]]  # wrong answers of this run by cause
 
 
 class FailureExplanation(TypedDict):
@@ -44,6 +46,9 @@ class ProposalRecord(TypedDict):
     value: Any
     status: Literal["accepted", "refused"]
     reason: str  # why it was refused; "" when accepted
+    option_id: NotRequired[str]  # the option of a closed list
+    causes: NotRequired[list[str]]  # the causes of wrong answers the proposal is aimed at
+    hypothesis: NotRequired[str]
 
 
 class EvaluationState(TypedDict):

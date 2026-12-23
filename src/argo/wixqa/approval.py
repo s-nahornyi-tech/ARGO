@@ -32,6 +32,12 @@ class RunRequest:
     cap_usd: float  # ARGO's cap of one session
 
 
+def shorten(value: Any, length: int = 60) -> str:
+    """A config value for a message; a prompt is cut."""
+    text = str(value)
+    return text if len(text) <= length else text[:length].rstrip() + "..."
+
+
 class Approver(Protocol):
     def approve(self, request: RunRequest) -> bool: ...
 
@@ -44,7 +50,7 @@ def describe(request: RunRequest) -> str:
         f"commit {r.head_sha}\n"
         f"  label:    {r.label}\n"
         f"  config:   {r.config_path} = {r.baseline_config} with "
-        f"{r.parameter}: {r.old_value} -> {r.new_value}\n"
+        f"{r.parameter}: {shorten(r.old_value)} -> {shorten(r.new_value)}\n"
         f"  compared: with the baseline run {r.baseline_run}, on golden-001\n"
         f"  costs:    at most ${r.budget_usd:.2f} (WixQA-RAG's budget of a run); "
         f"session spent ${r.spent_usd:.2f} of ${r.cap_usd:.2f}"

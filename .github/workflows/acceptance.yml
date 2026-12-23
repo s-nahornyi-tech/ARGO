@@ -16,6 +16,11 @@
 # fetched without credentials), whose environment is installed before any key is in the
 # environment; WixQA-RAG's "run check" runs there without the keys (src/argo/records.py).
 #
+# Label "acceptance:correct", after the owner's yes to the stage (PROJECT.md, "Decided"): the
+# experiment on correct answers (experiments/001-answer-correctness.md), and no test. Its yes covers
+# up to seven WixQA-RAG runs and seven judgings, started by the experiment itself through their
+# labels run:<name>, within a cap of 6.00 US dollars. Its record is printed and kept as an artifact.
+#
 # When no test is selected, pytest exits with code 5, "no tests collected", and the job says so
 # and passes.
 #
@@ -45,12 +50,15 @@ jobs:
     name: paid tests
     if: >-
       ${{ (github.event.label.name == 'acceptance:paid'
-      || github.event.label.name == 'acceptance:session')
+      || github.event.label.name == 'acceptance:session'
+      || github.event.label.name == 'acceptance:correct')
       && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     # The Runner's paid test waits for WixQA-RAG's job "make a run", which allows 240 minutes; a
-    # session waits up to 40 minutes for each of its at most three labels, then for its run.
-    timeout-minutes: 300
+    # session waits up to 40 minutes for each of its at most three labels, then for its run. The
+    # experiment on correct answers makes up to seven runs with judgings, about 32 minutes each in
+    # the runs of December 2026.
+    timeout-minutes: 350
 
     steps:
       - name: Check out the code
@@ -68,7 +76,7 @@ jobs:
         run: uv sync --locked
 
       - name: Check out WixQA-RAG
-        if: ${{ github.event.label.name == 'acceptance:session' }}
+        if: ${{ github.event.label.name != 'acceptance:paid' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: s-nahornyi-tech/WixQA-RAG
@@ -78,7 +86,7 @@ jobs:
       # WixQA-RAG pins its own range of uv versions (tool.uv.required-version); a uv in that range
       # is installed apart from ARGO's, and ARGO_WIXQA_UV names it for WixQA-RAG's run check.
       - name: Install WixQA-RAG from its lock file
-        if: ${{ github.event.label.name == 'acceptance:session' }}
+        if: ${{ github.event.label.name != 'acceptance:paid' }}
         run: |
           range="$(python3 -c 'import tomllib; print(tomllib.load(open("wixqa-rag/pyproject.toml", "rb"))["tool"]["uv"]["required-version"])')"
           uv venv --quiet "${RUNNER_TEMP}/wixqa-uv"
@@ -101,14 +109,14 @@ jobs:
           # The LangSmith key belongs to the EU instance (owner's decision of 2026-12-14).
           LANGSMITH_ENDPOINT: https://eu.api.smith.langchain.com
           LANGSMITH_PROJECT: argo-acceptance
-          ARGO_COST_CAP_USD: "1.50"
+          ARGO_COST_CAP_USD: ${{ github.event.label.name == 'acceptance:correct' && '6.00' || '1.50' }}
           LABEL: ${{ github.event.label.name }}
         run: |
           if [ -z "${OPENAI_API_KEY}" ]; then
             echo "::error title=acceptance::the secret OPENAI_API_KEY is not set; nothing was run"
             exit 1
           fi
-          if [ "${LABEL}" = "acceptance:session" ]; then
+          if [ "${LABEL}" != "acceptance:paid" ]; then
             if [ -z "${ARGO_WIXQA_TOKEN}" ]; then
               echo "::error title=acceptance::the secret ARGO_WIXQA_TOKEN is not set; nothing was run"
               exit 1
@@ -119,7 +127,14 @@ jobs:
             selection="paid and not session"
           fi
           set +e
-          uv run pytest -m "${selection}" > "${RUNNER_TEMP}/paid.log" 2>&1
+          if [ "${LABEL}" = "acceptance:correct" ]; then
+            # Ended before the job's own limit, so that the next step still publishes the record.
+            timeout 330m uv run python -m argo.correctness --live --yes-to-stage \
+              --wixqa-root "${ARGO_WIXQA_ROOT}" --cost-cap "${ARGO_COST_CAP_USD}" \
+              --out "${RUNNER_TEMP}/record.json" > "${RUNNER_TEMP}/paid.log" 2>&1
+          else
+            uv run pytest -m "${selection}" > "${RUNNER_TEMP}/paid.log" 2>&1
+          fi
           code=$?
           set -e
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
@@ -127,6 +142,7 @@ jobs:
       # The keys reach this step to be searched for, never printed. The log is published only
       # when neither key appears in it.
       - name: Search the output for the keys and publish it
+        id: publish
         if: ${{ !cancelled() && steps.paid.outcome == 'success' }}
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -135,6 +151,10 @@ jobs:
           CODE: ${{ steps.paid.outputs.code }}
         run: |
           log="${RUNNER_TEMP}/paid.log"
+          record="${RUNNER_TEMP}/record.json"
+          if [ -f "${record}" ]; then
+            { echo "=== record ==="; cat "${record}"; echo "=== end of record ==="; } >> "${log}"
+          fi
           for key in "${OPENAI_API_KEY}" "${LANGSMITH_API_KEY}" "${ARGO_WIXQA_TOKEN}"; do
             if [ -n "${key}" ] && grep -qF -- "${key}" "${log}"; then
               echo "::error title=acceptance::a key appears in the output; the output is not published"
@@ -142,8 +162,17 @@ jobs:
             fi
           done
           cat "${log}"
+          if [ -f "${record}" ]; then echo "record=true" >> "${GITHUB_OUTPUT}"; fi
           case "${CODE}" in
             0) echo "paid tests: passed" ;;
             5) echo "::notice title=acceptance::no test was selected; nothing was spent" ;;
             *) echo "::error title=acceptance::paid tests: exit code ${CODE}"; exit 1 ;;
           esac
+
+      # Only after the search for the keys passed.
+      - name: Keep the record of the experiment
+        if: ${{ !cancelled() && steps.publish.outputs.record == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: answer-correctness-record
+          path: ${{ runner.temp }}/record.json

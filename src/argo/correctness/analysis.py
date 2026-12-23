@@ -31,6 +31,8 @@ CONTRADICTS = "contradicts_reference"
 CAUSES = (ARTICLE_NOT_FOUND, NEEDLESS_REFUSAL, INCOMPLETE, CONTRADICTS)
 
 MAX_OUTPUT_TOKENS = 200
+# One failed call leaves one answer without a label; after this many the analysis stops.
+MAX_FAILED_CALLS = 3
 # The schema of the structured reply is sent with each prompt and is not among its characters.
 SCHEMA_CHARS = 2_000
 
@@ -63,6 +65,8 @@ class Analysis:
     wrong: list[WrongAnswer] = field(default_factory=list)
     cost_usd: float = 0.0
     problem: str = ""  # why some answers have no label
+    failed_calls: int = 0
+    stopped: bool = False
 
     def counts(self) -> dict[str, int]:
         counted = Counter(w.cause for w in self.wrong)
@@ -123,7 +127,7 @@ class ErrorAnalyst:
                 result.wrong.append(WrongAnswer(question, cause, "", "code"))
                 continue
             label = None
-            if not result.problem:
+            if not result.stopped:
                 label = self._label(verdict, entry.get("answer") or "", budget_usd, result)
             result.wrong.append(
                 WrongAnswer(question, label.cause, label.note, "model")
@@ -140,12 +144,15 @@ class ErrorAnalyst:
         worst = max_call_cost_usd(self.model_name, chars, MAX_OUTPUT_TOKENS)
         if result.cost_usd + worst > budget_usd:
             result.problem = f"the budget of the analysis (${budget_usd:.3f}) was reached"
+            result.stopped = True
             return None
         try:
             reply = self._structured.invoke(prompt)
             result.cost_usd += call_cost_usd(self.model_name, reply["raw"])
         except Exception as error:  # noqa: BLE001 - the earlier labels are kept
             result.cost_usd += worst  # the call may have been paid
-            result.problem = f"a call failed: {type(error).__name__}"
+            result.failed_calls += 1
+            result.stopped = result.failed_calls >= MAX_FAILED_CALLS
+            result.problem = f"{result.failed_calls} failed calls, last {type(error).__name__}"
             return None
         return reply.get("parsed")

@@ -159,9 +159,14 @@ def main(argv: list[str] | None = None) -> int:
         experiment_id,
         GitHubWixQA(),
         analysis_model=ChatOpenAI(
-            model=settings.judge_model, max_tokens=LABEL_TOKENS, reasoning_effort="none"
+            model=settings.judge_model,
+            max_tokens=LABEL_TOKENS,
+            reasoning_effort="none",
+            max_retries=6,
         ),
-        choice_model=ChatOpenAI(model=settings.optimizer_model, max_tokens=CHOICE_TOKENS),
+        choice_model=ChatOpenAI(
+            model=settings.optimizer_model, max_tokens=CHOICE_TOKENS, max_retries=6
+        ),
         spent_usd=args.spent,
     )
     run_experiment(parts, rule, settings, experiment_id, args.out, args.spent)

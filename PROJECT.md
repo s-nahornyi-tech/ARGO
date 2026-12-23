@@ -67,6 +67,7 @@ The title of the squash commit is the pull request's title, and its body is the 
 
 - `checks` starts by itself on every pull request and on `main`, receives no secret, installs from `uv.lock`, runs lint, format and every test not marked `paid`, and fails when the tests leave a file behind. Tests are skipped only when every changed file is on the list in `.github/scripts/tests-needed.sh`.
 - `acceptance` runs the tests marked `paid` only for the label `acceptance:paid` on a pull request of this repository, after the owner's yes (`.claude/agents/run-agent.md`). It searches its output for the keys before publishing it.
+- `acceptance:correct` starts the experiment on correct answers in the same workflow, after the owner's yes to its stage.
 - Every action is pinned to a full commit.
 
 ## Roles and cycle
@@ -109,6 +110,15 @@ Models and effort of each: `docs/agent-models.md`.
 - Reserving the Judge's explanations (owner's decision of 2026-12-14, issue #21): one judging spends at most 0.01 US dollar on explanations (chosen as a starting point, no run). The Runner starts a run only when the rest of the cap covers WixQA-RAG's run budget plus this reserve, and the Judge makes no call whose worst cost would cross the reserve or the cap.
 - How a session's runs get their yes (owner's decisions of 2026-12-15, issue #11): a whole session runs in CI under the label `acceptance:session` of the workflow `acceptance`, after the owner's yes to that label. Inside it, each WixQA-RAG run starts only when its label `run:<name>` is on the session's WixQA-RAG pull request, put there by the owner or by an agent after the owner's yes to that one run; the Runner asks on that pull request and waits 40 minutes (chosen as a starting point, no run), and no label means no run and the end of the session. Run locally, `argo --live` asks on the terminal instead.
 - The records the Judge reads (owner's decision of 2026-12-15, open question 5): WixQA-RAG's own layout, as `src/argo/records.py` and `src/argo/wixqa/records.py` read it since #17. `evals/baseline.json` holds `baselines`, a list of `{run, accepted, replaced}`; the current baseline is the one entry whose `replaced` is null. A run's `summary.json` holds `run_id`, `question_set` and `breakdowns` with `all`, `single_article` and `multi_article`, each with `status`, `generation_list`, `retrieved_list`, `cost_usd` and `latency_seconds`; `run.json` holds `run_id`, `pipeline_config` and `spent_usd`. Checked against the records of runs `20261203T154719Z-baseline-k10` and `20261215T055749Z-argo-retrieval-top-k-20`. The stub team and the tests read the same layout, from the trimmed copy of those records in `tests/data/wixqa`; the example baseline of another schema under `examples/` was removed.
+
+- Sessions on correct answers (owner's decisions of 2026-12-23, issue #32, `experiments/001-answer-correctness.md`). They change the decisions above only for the experiment `python -m argo.correctness`:
+  - The goal is the number of answers that `judge-002` finds *correct* on `golden-001`, and a session makes judgings.
+  - The cost cap is 6.00 US dollars for the whole experiment, its held-out runs included.
+  - The Optimizer and a random draw choose from the closed list of `src/argo/correctness/catalog.py`, which holds generation prompts, the reasoning effort and search parameters. Each gets 3 attempts and uses all of them.
+  - A candidate needs a gain of 8 over the mean of the baseline's judged runs, on its first run and on the mean with its repeat, and may lose at most 7 on single-article questions. The values follow from the spread between two runs of the baseline config; the rule is in `src/argo/correctness/rule.py`.
+  - The latency limit is 4.0 seconds. Chosen as a starting point, no run.
+  - The owner's yes is given per stage, not per run. The label `acceptance:correct` starts the stage of the attempts and the repeat, at most 7 runs and 7 judgings; `PlanApprover` refuses every label outside the list.
+  - `held-out-001` is run only when there is a winner, once for the baseline and once for the winner.
 
 ### Open
 

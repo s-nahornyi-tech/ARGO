@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from argo.correctness.rule import CorrectRule
+
 
 @dataclass(frozen=True)
 class ArgoSettings:
@@ -34,6 +36,12 @@ class ArgoSettings:
     wixqa_run_budget_usd: WixQA-RAG's budget of one run, the most a run can spend (the value of
         its ``run make`` when no budget is given). The Runner starts a run only when the rest of
         the cap covers it. WixQA-RAG's figure, not one of ARGO's limits.
+    judging_budget_usd: the most one WixQA-RAG judging may spend, when a session makes judgings
+        (experiments/001-answer-correctness.md); reserved together with the run's budget. 0 in a
+        session on retrieval metrics.
+    correct_rule: the rule on correct answers; when set, it replaces the thresholds above.
+    run_all_cycles: go on after a candidate passed, until a limit is reached, so that two
+        proposers get the same number of attempts.
     """
 
     cost_cap_usd: float = 1.50
@@ -49,6 +57,9 @@ class ArgoSettings:
     judge_explain_max_output_tokens: int = 300
     judge_explain_reserve_usd: float = 0.01
     wixqa_run_budget_usd: float = 1.00
+    judging_budget_usd: float = 0.0
+    correct_rule: CorrectRule | None = None
+    run_all_cycles: bool = False
 
     def __post_init__(self) -> None:
         if self.cost_cap_usd <= 0:
@@ -63,3 +74,5 @@ class ArgoSettings:
             raise ValueError("judge_explain_max_output_tokens must be at least 1")
         if self.judge_explain_reserve_usd < 0:
             raise ValueError("judge_explain_reserve_usd must be non-negative")
+        if self.judging_budget_usd < 0:
+            raise ValueError("judging_budget_usd must be non-negative")

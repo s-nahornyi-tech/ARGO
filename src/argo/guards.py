@@ -19,10 +19,15 @@ def can_afford_next_cycle(state: EvaluationState, settings: ArgoSettings) -> boo
 
 
 def can_afford_wixqa_run(state: EvaluationState, settings: ArgoSettings) -> bool:
-    """True if what is left of the cap covers WixQA-RAG's whole budget of one run and the
-    Judge's explanation reserve that follows it (issue #21)."""
+    """True if what is left of the cap covers WixQA-RAG's whole budgets of one run and of its
+    judging, and the Judge's explanation reserve that follows them (issue #21)."""
     left = settings.cost_cap_usd - state["total_cost_spent"]
-    return left + 1e-9 >= settings.wixqa_run_budget_usd + settings.judge_explain_reserve_usd
+    needed = (
+        settings.wixqa_run_budget_usd
+        + settings.judging_budget_usd
+        + settings.judge_explain_reserve_usd
+    )
+    return left + 1e-9 >= needed
 
 
 def iterations_exhausted(state: EvaluationState, settings: ArgoSettings) -> bool:
@@ -57,6 +62,9 @@ def assess(
 
     if target_metric not in metrics or target_metric not in reference:
         return False, [f"target metric {target_metric!r} missing from run or reference"]
+
+    if settings.correct_rule is not None:
+        return settings.correct_rule.assess([metrics])
 
     gain = metrics[target_metric] - reference[target_metric]
     if gain < settings.min_improvement:

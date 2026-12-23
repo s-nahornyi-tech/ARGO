@@ -195,7 +195,16 @@ uv run argo "Raise multi-article recall without median latency above 2.5 s" \
     --live --wixqa-root ../WixQA-RAG --name multi-article --summary session.json
 ```
 
-The CLI exits with 0 when a config is adopted and 1 when the loop stops
+The experiment on correct answers (`experiments/001-answer-correctness.md`) gives the Optimizer
+and a random draw the same number of attempts on one closed list of changes, and repeats the best
+candidate. Its free check needs no key and simulates the runs; the real one runs in CI under the
+label `acceptance:correct`.
+
+```bash
+uv run python -m argo.correctness --dry-run --out record.json
+```
+
+The CLI `argo` exits with 0 when a config is adopted and 1 when the loop stops
 without one.
 
 ## Layout
@@ -211,6 +220,12 @@ src/argo/
   agents/
     base.py         Agent protocol and Team
     stubs.py        deterministic Runner, Judge and Optimizer stand-ins
+  correctness/      the experiment on correct answers
+    catalog.py      the closed list of changes
+    rule.py         the decision rule and its noise estimate
+    analysis.py     the cause of each wrong answer
+    proposers.py    the Optimizer's model and the random draw
+    experiment.py   attempts, repeat and the record
   cli.py            `argo` command
 tests/
   test_guards.py    cost cap, iteration limit, acceptance rule

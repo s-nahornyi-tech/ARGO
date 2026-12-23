@@ -40,4 +40,4 @@ extend-exclude = ["*.md"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["argo"]
-known-local-folder = ["wixqa_fakes"]
+known-local-folder = ["wixqa_fakes", "test_correct_experiment"]

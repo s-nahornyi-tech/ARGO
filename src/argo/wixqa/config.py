@@ -27,6 +27,7 @@ def parse_candidate(candidate: Any) -> tuple[str, Any]:
         "value",
         "hypothesis",
         "expected_effect",
+        "name",
     }:
         raise CandidateError(f"a candidate names one parameter and one value, got {candidate!r}")
     parameter = candidate.get("parameter")

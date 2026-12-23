@@ -1,0 +1,1293 @@
+{
+ "experiment": "20261223T014812Z-answer-correctness",
+ "simulated": false,
+ "goal": "Raise the number of correct answers of WixQA-RAG on golden-001, with the drop on single-article questions and the median latency within the rule.",
+ "rule": {
+  "baseline_correct": [
+   89,
+   98
+  ],
+  "baseline_single_article_correct": [
+   78,
+   88
+  ],
+  "needed_all": 102,
+  "needed_single_article": 76,
+  "max_latency_s": 4.0
+ },
+ "options": [
+  "prompt-complete",
+  "prompt-situation",
+  "prompt-not-possible",
+  "prompt-all-parts",
+  "reasoning-low",
+  "top-k-10",
+  "top-k-15",
+  "top-k-25",
+  "reranking-off"
+ ],
+ "baseline": {
+  "run_id": "20261217T055646Z-baseline-noselect",
+  "repeats": [
+   "20261217T055646Z-baseline-noselect",
+   "20261217T052126Z-exp-noselect-large"
+  ],
+  "correct_runs": [
+   89,
+   98
+  ],
+  "error_analysis": {
+   "run_id": "20261217T055646Z-baseline-noselect",
+   "counts": {
+    "article_not_found": 21,
+    "needless_refusal": 6,
+    "incomplete": 64,
+    "contradicts_reference": 20,
+    "unlabelled": 0
+   },
+   "wrong": [
+    {
+     "question_id": "wixqa_expertwritten-004",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-005",
+     "cause": "contradicts_reference",
+     "note": "The answer describes connecting services to Wix Bookings plans instead of creating a discount coupon for Pricing Plans.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-006",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-009",
+     "cause": "incomplete",
+     "note": "It omits the instruction and steps to change the Wix account email to an address the user can access after recovery.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-012",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-013",
+     "cause": "incomplete",
+     "note": "It omits checking account verification status and whether the payout is on hold, including the hold reason and resolution instructions.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-016",
+     "cause": "incomplete",
+     "note": "It omits the steps for reordering services within a category.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-028",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-034",
+     "cause": "incomplete",
+     "note": "It omits that you can view the transaction in All Payments in your site's dashboard.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-037",
+     "cause": "incomplete",
+     "note": "The answer omits the Language & Region steps for selecting and saving the site's currency.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-038",
+     "cause": "contradicts_reference",
+     "note": "The answer directs the user to Studio Editor and expresses uncertainty, although the setting is available in Wix Editor.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-039",
+     "cause": "incomplete",
+     "note": "It omits the Studio Editor’s distinct navigation steps and the instruction to publish the site.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-040",
+     "cause": "incomplete",
+     "note": "The service-specific procedure omits giving the custom booking form a title before saving it.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-050",
+     "cause": "incomplete",
+     "note": "It omits the steps to open Pages & Menu, right-click the homepage, and select Copy.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-059",
+     "cause": "contradicts_reference",
+     "note": "It directs the user to the Stores section instead of the Sales section and omits the Store Conversion Funnel over Time report for added-to-cart activity and conversion rates.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-067",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-068",
+     "cause": "incomplete",
+     "note": "It omits the failed-payout troubleshooting steps for verifying bank details and confirming the account can receive EFT or ACH transfers.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-070",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-077",
+     "cause": "incomplete",
+     "note": "It omits the “Customize your checkout” step between Checkout Settings and Policies.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-079",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-080",
+     "cause": "incomplete",
+     "note": "It omits company-document requirements, minimum file sizes, the passport MRZ requirement, and the supported-country exception for business-account IDs.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-084",
+     "cause": "incomplete",
+     "note": "It omits that you must submit your details for account setup to begin verification.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-087",
+     "cause": "incomplete",
+     "note": "It omits the essential final step of clicking Activate to save and activate the automation.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-092",
+     "cause": "incomplete",
+     "note": "It omits the sender-whitelisting, Wix Forms trigger-app, and multiple-contact-email checks, and incorrectly limits the email-field checks to the new Forms automation builder.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-098",
+     "cause": "incomplete",
+     "note": "It omits how to check or correct bank details, the verification requirement for the first payout, and the average seven-day wait after the first payment.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-100",
+     "cause": "incomplete",
+     "note": "It omits the first-payment verification trigger and essential individual-account requirements for address, business description, and identity documents.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-103",
+     "cause": "contradicts_reference",
+     "note": "It recommends a one-year contact window instead of removing recipients not contacted for over six months, and omits key spam-prevention and list-cleaning guidance.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-104",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-109",
+     "cause": "incomplete",
+     "note": "It omits the minimum file sizes and the instruction to contact Customer Care when the registration document shows a former business name.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-110",
+     "cause": "incomplete",
+     "note": "It omits that Wix Bookings requires a Business Premium plan or higher.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-112",
+     "cause": "incomplete",
+     "note": "It omits the GA4 stream settings required in the reference’s Universal Analytics upgrade flow: disable browser-history page-change tracking and site search, then save.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-114",
+     "cause": "incomplete",
+     "note": "It omits the steps for adding Wix Stores from the dashboard or Editor and the requirement to upgrade to a Premium plan that accepts payments.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-116",
+     "cause": "incomplete",
+     "note": "It omits the step to click Pages & Menu in the editor before navigating to the Cart Page section.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-122",
+     "cause": "incomplete",
+     "note": "It omits that you can pause the campaign and use any remaining ad credits later.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-125",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-127",
+     "cause": "contradicts_reference",
+     "note": "It describes renaming a menu label rather than changing the page URL by editing the URL slug in SEO Basics.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-128",
+     "cause": "incomplete",
+     "note": "It omits the Wix steps for changing the page’s Social Share image or the site’s General social image.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-131",
+     "cause": "incomplete",
+     "note": "It omits the referenced advanced-menu procedure: select the menu, choose Manage Menu, then use More Actions to rename the item.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-150",
+     "cause": "incomplete",
+     "note": "It omits the reference’s troubleshooting steps: checking file requirements, testing another device, using editor help, and following the technical assistant tutorial.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-156",
+     "cause": "incomplete",
+     "note": "It omits the step to open **Add Elements** on the left side of the editor to choose an element.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-159",
+     "cause": "incomplete",
+     "note": "The Layers Panel section omits how to change an image’s stacking order with keyboard shortcuts or by dragging elements in the panel.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-163",
+     "cause": "incomplete",
+     "note": "It omits clicking Done after entering the link destination.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-172",
+     "cause": "contradicts_reference",
+     "note": "It incorrectly says to ignore the incomplete step instead of troubleshooting the connection, such as checking the Google account, domain, site access, and browser settings.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-174",
+     "cause": "incomplete",
+     "note": "It omits the Wix app steps for pairing the printer, including opening POS settings and connecting the receipt printer via Bluetooth.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-175",
+     "cause": "incomplete",
+     "note": "It omits the bulk Inventory-tab steps and CSV export/import method for updating inventory across multiple products.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-186",
+     "cause": "contradicts_reference",
+     "note": "The Single Video Player instructions conflict with the reference: use Change Video and its Autoplay toggle, not Settings and Playback Options.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-189",
+     "cause": "incomplete",
+     "note": "It omits the steps to select the footer and drag its bottom stretch handle, and misplaces page-height adjustment as only relevant to a gap above the footer.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-193",
+     "cause": "contradicts_reference",
+     "note": "It describes retrying a customer’s subscription payment instead of updating the card in Premium Subscriptions and submitting the new details so Wix retries the payment.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-194",
+     "cause": "incomplete",
+     "note": "The answer omits the steps to select the site in Google Search Console, open Sitemaps, enter sitemap.xml, and click Submit.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-195",
+     "cause": "incomplete",
+     "note": "It omits the Wix Payments steps to edit and resubmit account details and key document requirements, including the matching address, issue date, accepted formats, and file-size limits.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_expertwritten-198",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_expertwritten-200",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-001",
+     "cause": "incomplete",
+     "note": "It omits the site-editing procedure: save your changes in the Wix Editor without clicking Publish.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-003",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-005",
+     "cause": "incomplete",
+     "note": "It omits SEO optimization, access controls, backup and restore, and integration with Wix App Collections.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-007",
+     "cause": "incomplete",
+     "note": "It omits that the site owner can change the collaborator’s role to include permission to view analytics.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-014",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-015",
+     "cause": "incomplete",
+     "note": "It omits that checkout plans are ordered by creation date, cannot be reordered directly, and can be changed only by recreating them in the desired sequence.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-021",
+     "cause": "contradicts_reference",
+     "note": "The answer says to select “Change Billing Cycle,” while the reference instructs selecting “Change Plan.”",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-031",
+     "cause": "contradicts_reference",
+     "note": "It addresses removing a skew effect from the hover box instead of rotating the text box, and omits the rotation steps in hover mode.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-033",
+     "cause": "incomplete",
+     "note": "It omits that the standard Wix Slider Gallery cannot animate all images directly and that the user must switch to Wix Pro Gallery.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-035",
+     "cause": "incomplete",
+     "note": "It prioritizes automatic connection and omits that the fastest method is pointing by updating GoDaddy’s A and CNAME records.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-036",
+     "cause": "incomplete",
+     "note": "It omits the troubleshooting steps and advice to contact Wix Customer Care if the issue persists.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-040",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-045",
+     "cause": "incomplete",
+     "note": "It omits that domain billing continues and how to restore the Premium plan after cancellation.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-048",
+     "cause": "contradicts_reference",
+     "note": "It says to compare the A-record result with the domain host’s account and presents a specific A-record value as universal, rather than comparing both records with the values in the user’s Wix account.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-055",
+     "cause": "incomplete",
+     "note": "It omits the Text option for editing the cart page’s text.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-058",
+     "cause": "incomplete",
+     "note": "It omits the required steps to disable Mobile Friendly in Settings and click Close.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-059",
+     "cause": "incomplete",
+     "note": "It omits enabling the Accepting payments toggle, an essential setup step.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-062",
+     "cause": "incomplete",
+     "note": "It omits that subscription statuses can be managed in the Contacts section of the site dashboard.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-066",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-067",
+     "cause": "incomplete",
+     "note": "It omits updating the A record and the requirement to transfer the domain away from Wix if the host requires changing name servers.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-068",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-069",
+     "cause": "incomplete",
+     "note": "It omits saving and publishing the site, which is needed to make the PDF visible on the live site.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-070",
+     "cause": "incomplete",
+     "note": "It mentions an Individual Wix Payments account but omits selecting Individual/Sole Proprietorship and entering personal, address, bank, and business-description details.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-074",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-075",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-076",
+     "cause": "contradicts_reference",
+     "note": "It directs the user to review current DNS settings instead of explaining that Wix does not store old records, and omits contacting the previous provider or using a DNS lookup.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-086",
+     "cause": "incomplete",
+     "note": "It omits that canceling within the first few days qualifies for a full refund.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-090",
+     "cause": "incomplete",
+     "note": "It omits the Account Settings → Close Your Account navigation and the warning that closing permanently deletes all sites and data.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-093",
+     "cause": "contradicts_reference",
+     "note": "It answers about visitor IPs and says it doesn’t know the hosting IP, rather than explaining how to find the website IP in Wix DNS settings.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-095",
+     "cause": "incomplete",
+     "note": "It omits the confirmation that AI-generated designs can be customized and adjusted non-destructively in the Wix Editor.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-102",
+     "cause": "incomplete",
+     "note": "It omits contacting Wix support if the payment problem persists.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-104",
+     "cause": "contradicts_reference",
+     "note": "It says the app cannot prevent text selection or copying, contrary to the reference, and omits the setup steps and copyright-message customization.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-105",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-110",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-112",
+     "cause": "incomplete",
+     "note": "It omits that you manually enter the applicable GST rates for each product category in the Tax section of your site's dashboard.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-115",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-117",
+     "cause": "contradicts_reference",
+     "note": "It gives a non-opener resend flow instead of reusing the published campaign and selecting the target group’s segments.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-125",
+     "cause": "incomplete",
+     "note": "It omits checking the domain status, SSL certificate, and propagation status if the issue persists.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-128",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-136",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-139",
+     "cause": "contradicts_reference",
+     "note": "It gives steps for editing a site invoice instead of updating Wix subscription invoice details through Billing History, and adds an incorrect Paid or Void condition.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-141",
+     "cause": "incomplete",
+     "note": "It omits the Wix Editor steps for adding a gallery and adding photos.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-143",
+     "cause": "incomplete",
+     "note": "It omits the Wix navigation steps: on the Domains page, click Show More and select Manage DNS records.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-145",
+     "cause": "incomplete",
+     "note": "It asks for clarification instead of giving the separate cancellation steps for the Premium plan and domain, and omits that both remain active through the end of their current subscription periods.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-149",
+     "cause": "incomplete",
+     "note": "It does not confirm that the consent checkbox data is saved to each person’s contact record.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-156",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-157",
+     "cause": "incomplete",
+     "note": "It omits the reference’s guarantee that canceling within the first few days is eligible for a full refund.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-161",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-162",
+     "cause": "incomplete",
+     "note": "It omits that if an active subscription is attached, the user can update the card information instead.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-164",
+     "cause": "incomplete",
+     "note": "It omits the essential step of making a test booking to verify the changes worked.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-166",
+     "cause": "contradicts_reference",
+     "note": "It says renewal charges are not covered by the refund period and omits the Premium Subscriptions cancellation steps.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-167",
+     "cause": "contradicts_reference",
+     "note": "It says to unsync under Staff settings, but the reference says to unsync Google Calendar from Booking Calendar → More Actions → Sync personal calendar.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-171",
+     "cause": "incomplete",
+     "note": "It omits that you can get a new invoice through Billing History or by contacting Wix Customer Care.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-174",
+     "cause": "incomplete",
+     "note": "It omits higher bandwidth limits, advanced marketing and SEO tools, priority support, and a clear account of potentially lost e-commerce capabilities.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-183",
+     "cause": "needless_refusal",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-195",
+     "cause": "contradicts_reference",
+     "note": "It gives a separate monthly billing procedure instead of directing the user to contact Wix Customer Care to update billing.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-197",
+     "cause": "article_not_found",
+     "note": "",
+     "by": "code"
+    },
+    {
+     "question_id": "wixqa_simulated-199",
+     "cause": "incomplete",
+     "note": "It omits the option to keep a copy of the site or remain a co-owner before reviewing the transfer summary.",
+     "by": "model"
+    },
+    {
+     "question_id": "wixqa_simulated-200",
+     "cause": "contradicts_reference",
+     "note": "It suggests Customer Care may grant a refund, contradicting the reference that Wix domain purchases are non-refundable.",
+     "by": "model"
+    }
+   ],
+   "cost_usd": 0.0060825,
+   "problem": ""
+  }
+ },
+ "proposers": {
+  "model": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "option": "prompt-complete",
+     "parameter": "prompts.instructions",
+     "causes": [
+      "incomplete"
+     ],
+     "hypothesis": "Many rejected answers omit navigation steps, final clicks, conditions, or plan requirements. Explicitly requesting the complete passage-supported procedure should recover some of these, including on single-article questions, without changing retrieval. It cannot recover details absent from the context.",
+     "verdict": "rejected",
+     "reasons": [
+      "97 correct, 102 needed"
+     ],
+     "run_id": "20261223T015101Z-argo-prompt-complete",
+     "judging_id": "20261223T020247Z-judge-argo-prompt-complete",
+     "correct": 97,
+     "single_article_correct": 84,
+     "multi_article_correct": 13,
+     "no_answer": 7,
+     "latency_p50_s": 2.8957378470000776,
+     "gold_found": 0.86,
+     "cost_usd": 0.49520848000000006,
+     "gained": [
+      "wixqa_expertwritten-009",
+      "wixqa_expertwritten-028",
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-084",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-128",
+      "wixqa_expertwritten-131",
+      "wixqa_expertwritten-156",
+      "wixqa_expertwritten-163",
+      "wixqa_simulated-035",
+      "wixqa_simulated-048",
+      "wixqa_simulated-055",
+      "wixqa_simulated-058",
+      "wixqa_simulated-062",
+      "wixqa_simulated-067",
+      "wixqa_simulated-086",
+      "wixqa_simulated-093",
+      "wixqa_simulated-110",
+      "wixqa_simulated-112",
+      "wixqa_simulated-115",
+      "wixqa_simulated-143",
+      "wixqa_simulated-149",
+      "wixqa_simulated-157",
+      "wixqa_simulated-195"
+     ],
+     "lost": [
+      "wixqa_expertwritten-051",
+      "wixqa_expertwritten-081",
+      "wixqa_expertwritten-118",
+      "wixqa_expertwritten-123",
+      "wixqa_expertwritten-187",
+      "wixqa_expertwritten-191",
+      "wixqa_simulated-028",
+      "wixqa_simulated-064",
+      "wixqa_simulated-081",
+      "wixqa_simulated-147",
+      "wixqa_simulated-151",
+      "wixqa_simulated-153",
+      "wixqa_simulated-163",
+      "wixqa_simulated-176",
+      "wixqa_simulated-180",
+      "wixqa_simulated-184"
+     ],
+     "sign_test_p": 0.26818725105476915,
+     "causes_of_wrong_answers": {
+      "article_not_found": 20,
+      "needless_refusal": 4,
+      "incomplete": 56,
+      "contradicts_reference": 23,
+      "unlabelled": 0
+     },
+     "metrics": {
+      "all_gold_found": 0.86,
+      "all_latency_p50_s": 2.8957378470000776,
+      "all_cost_usd": 0.13717248,
+      "single_article_gold_found": 0.9056603773584906,
+      "single_article_latency_p50_s": 2.8571663980001176,
+      "single_article_cost_usd": 0.10804723,
+      "multi_article_gold_found": 0.6829268292682927,
+      "multi_article_latency_p50_s": 3.1886732509999547,
+      "multi_article_cost_usd": 0.02912525,
+      "latency_p50_s": 2.8957378470000776,
+      "cost_usd": 0.13717248,
+      "all_correct": 97.0,
+      "single_article_correct": 84.0,
+      "multi_article_correct": 13.0,
+      "no_answer": 7.0
+     }
+    },
+    {
+     "attempt": 2,
+     "option": "reasoning-low",
+     "parameter": "generation.reasoning_effort",
+     "causes": [
+      "incomplete",
+      "contradicts_reference"
+     ],
+     "hypothesis": "Low reasoning effort may help the generator follow the retrieved procedure through its final steps, retain stated conditions, and distinguish similar Wix workflows. These are prominent causes of baseline errors, including on single-article questions.",
+     "verdict": "rejected",
+     "reasons": [
+      "90 correct, 102 needed"
+     ],
+     "run_id": "20261223T021904Z-argo-reasoning-low",
+     "judging_id": "20261223T022959Z-judge-argo-reasoning-low",
+     "correct": 90,
+     "single_article_correct": 82,
+     "multi_article_correct": 8,
+     "no_answer": 12,
+     "latency_p50_s": 2.5802994424999497,
+     "gold_found": 0.86,
+     "cost_usd": 0.47791648,
+     "gained": [
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-084",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-175",
+      "wixqa_expertwritten-194",
+      "wixqa_simulated-007",
+      "wixqa_simulated-055",
+      "wixqa_simulated-058",
+      "wixqa_simulated-110",
+      "wixqa_simulated-125",
+      "wixqa_simulated-143",
+      "wixqa_simulated-156",
+      "wixqa_simulated-199",
+      "wixqa_simulated-200"
+     ],
+     "lost": [
+      "wixqa_expertwritten-051",
+      "wixqa_expertwritten-118",
+      "wixqa_expertwritten-123",
+      "wixqa_expertwritten-169",
+      "wixqa_expertwritten-187",
+      "wixqa_simulated-019",
+      "wixqa_simulated-041",
+      "wixqa_simulated-044",
+      "wixqa_simulated-081",
+      "wixqa_simulated-147",
+      "wixqa_simulated-153",
+      "wixqa_simulated-176",
+      "wixqa_simulated-180"
+     ],
+     "sign_test_p": 1.0,
+     "causes_of_wrong_answers": {
+      "article_not_found": 20,
+      "needless_refusal": 8,
+      "incomplete": 60,
+      "contradicts_reference": 22,
+      "unlabelled": 0
+     },
+     "metrics": {
+      "all_gold_found": 0.86,
+      "all_latency_p50_s": 2.5802994424999497,
+      "all_cost_usd": 0.13235248,
+      "single_article_gold_found": 0.9056603773584906,
+      "single_article_latency_p50_s": 2.5607182349999675,
+      "single_article_cost_usd": 0.10461113,
+      "multi_article_gold_found": 0.6829268292682927,
+      "multi_article_latency_p50_s": 2.802701923999848,
+      "multi_article_cost_usd": 0.02774135,
+      "latency_p50_s": 2.5802994424999497,
+      "cost_usd": 0.13235248,
+      "all_correct": 90.0,
+      "single_article_correct": 82.0,
+      "multi_article_correct": 8.0,
+      "no_answer": 12.0
+     }
+    },
+    {
+     "attempt": 3,
+     "option": "prompt-all-parts",
+     "parameter": "prompts.instructions",
+     "causes": [
+      "incomplete"
+     ],
+     "hypothesis": "Explicitly checking every part of a question and combining relevant passages may recover omitted alternatives, troubleshooting steps and conditions, especially for multi-article questions. It may be less effective when the required passage was not retrieved.",
+     "verdict": "rejected",
+     "reasons": [
+      "101 correct, 102 needed"
+     ],
+     "run_id": "20261223T024423Z-argo-prompt-all-parts",
+     "judging_id": "20261223T025609Z-judge-argo-prompt-all-parts",
+     "correct": 101,
+     "single_article_correct": 87,
+     "multi_article_correct": 14,
+     "no_answer": 5,
+     "latency_p50_s": 2.9903240500000123,
+     "gold_found": 0.86,
+     "cost_usd": 0.49201498,
+     "gained": [
+      "wixqa_expertwritten-009",
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-122",
+      "wixqa_expertwritten-128",
+      "wixqa_expertwritten-159",
+      "wixqa_expertwritten-163",
+      "wixqa_expertwritten-175",
+      "wixqa_expertwritten-189",
+      "wixqa_expertwritten-193",
+      "wixqa_simulated-007",
+      "wixqa_simulated-033",
+      "wixqa_simulated-048",
+      "wixqa_simulated-058",
+      "wixqa_simulated-062",
+      "wixqa_simulated-093",
+      "wixqa_simulated-110",
+      "wixqa_simulated-149",
+      "wixqa_simulated-157",
+      "wixqa_simulated-199"
+     ],
+     "lost": [
+      "wixqa_expertwritten-002",
+      "wixqa_expertwritten-132",
+      "wixqa_simulated-019",
+      "wixqa_simulated-064",
+      "wixqa_simulated-081",
+      "wixqa_simulated-144",
+      "wixqa_simulated-147",
+      "wixqa_simulated-180"
+     ],
+     "sign_test_p": 0.03569813817739487,
+     "causes_of_wrong_answers": {
+      "article_not_found": 21,
+      "needless_refusal": 4,
+      "incomplete": 50,
+      "contradicts_reference": 24,
+      "unlabelled": 0
+     },
+     "metrics": {
+      "all_gold_found": 0.86,
+      "all_latency_p50_s": 2.9903240500000123,
+      "all_cost_usd": 0.13525998,
+      "single_article_gold_found": 0.9056603773584906,
+      "single_article_latency_p50_s": 2.9791474400000197,
+      "single_article_cost_usd": 0.10673033,
+      "multi_article_gold_found": 0.6829268292682927,
+      "multi_article_latency_p50_s": 3.1140648109999916,
+      "multi_article_cost_usd": 0.02852965,
+      "latency_p50_s": 2.9903240500000123,
+      "cost_usd": 0.13525998,
+      "all_correct": 101.0,
+      "single_article_correct": 87.0,
+      "multi_article_correct": 14.0,
+      "no_answer": 5.0
+     }
+    }
+   ],
+   "stop_reason": "iteration limit reached (3 of 3)",
+   "trace": {
+    "trace_id": "01a2a097-07e2-7549-be2e-494c6a7b51a2",
+    "url": "https://eu.smith.langchain.com/o/23c4f590-91d1-49c0-b93e-17c0752106b7/projects/p/8aacc9e1-53bf-489c-8fac-b0da27cfeec2/trace/01a2a097-07e2-7549-be2e-494c6a7b51a2/run/01a2a097-07e2-7549-be2e-494c6a7b51a2?start_time=2026-12-23T01%3A49%3A42.242154%2B00%3A00"
+   }
+  },
+  "random": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "option": "reranking-off",
+     "parameter": "reranking.enabled",
+     "causes": [],
+     "hypothesis": "Random draw.",
+     "verdict": "rejected",
+     "reasons": [
+      "94 correct, 102 needed"
+     ],
+     "run_id": "20261223T030943Z-argo-reranking-off",
+     "judging_id": "20261223T031628Z-judge-argo-reranking-off",
+     "correct": 94,
+     "single_article_correct": 81,
+     "multi_article_correct": 13,
+     "no_answer": 15,
+     "latency_p50_s": 1.5806988750000244,
+     "gold_found": 0.85,
+     "cost_usd": 0.47142938,
+     "gained": [
+      "wixqa_expertwritten-037",
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-084",
+      "wixqa_expertwritten-087",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-156",
+      "wixqa_expertwritten-163",
+      "wixqa_expertwritten-175",
+      "wixqa_expertwritten-186",
+      "wixqa_expertwritten-194",
+      "wixqa_simulated-007",
+      "wixqa_simulated-048",
+      "wixqa_simulated-055",
+      "wixqa_simulated-062",
+      "wixqa_simulated-110",
+      "wixqa_simulated-115",
+      "wixqa_simulated-125",
+      "wixqa_simulated-128",
+      "wixqa_simulated-143",
+      "wixqa_simulated-149",
+      "wixqa_simulated-156",
+      "wixqa_simulated-157",
+      "wixqa_simulated-199"
+     ],
+     "lost": [
+      "wixqa_expertwritten-051",
+      "wixqa_expertwritten-118",
+      "wixqa_expertwritten-123",
+      "wixqa_expertwritten-136",
+      "wixqa_expertwritten-183",
+      "wixqa_expertwritten-188",
+      "wixqa_expertwritten-191",
+      "wixqa_simulated-019",
+      "wixqa_simulated-041",
+      "wixqa_simulated-044",
+      "wixqa_simulated-053",
+      "wixqa_simulated-081",
+      "wixqa_simulated-107",
+      "wixqa_simulated-147",
+      "wixqa_simulated-153",
+      "wixqa_simulated-163",
+      "wixqa_simulated-176",
+      "wixqa_simulated-180"
+     ],
+     "sign_test_p": 0.5327092552361137,
+     "causes_of_wrong_answers": null,
+     "metrics": {
+      "all_gold_found": 0.85,
+      "all_latency_p50_s": 1.5806988750000244,
+      "all_cost_usd": 0.12752538,
+      "single_article_gold_found": 0.89937106918239,
+      "single_article_latency_p50_s": 1.578347067999971,
+      "single_article_cost_usd": 0.10073923,
+      "multi_article_gold_found": 0.6585365853658537,
+      "multi_article_latency_p50_s": 1.630990302999976,
+      "multi_article_cost_usd": 0.02678615,
+      "latency_p50_s": 1.5806988750000244,
+      "cost_usd": 0.12752538,
+      "all_correct": 94.0,
+      "single_article_correct": 81.0,
+      "multi_article_correct": 13.0,
+      "no_answer": 15.0
+     }
+    },
+    {
+     "attempt": 2,
+     "option": "prompt-situation",
+     "parameter": "prompts.instructions",
+     "causes": [],
+     "hypothesis": "Random draw.",
+     "verdict": "rejected",
+     "reasons": [
+      "92 correct, 102 needed"
+     ],
+     "run_id": "20261223T032921Z-argo-prompt-situation",
+     "judging_id": "20261223T033907Z-judge-argo-prompt-situation",
+     "correct": 92,
+     "single_article_correct": 81,
+     "multi_article_correct": 11,
+     "no_answer": 24,
+     "latency_p50_s": 2.4059661015000415,
+     "gold_found": 0.86,
+     "cost_usd": 0.46402948,
+     "gained": [
+      "wixqa_expertwritten-040",
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-084",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-200",
+      "wixqa_simulated-007",
+      "wixqa_simulated-035",
+      "wixqa_simulated-036",
+      "wixqa_simulated-055",
+      "wixqa_simulated-058",
+      "wixqa_simulated-062",
+      "wixqa_simulated-112",
+      "wixqa_simulated-125",
+      "wixqa_simulated-128",
+      "wixqa_simulated-149",
+      "wixqa_simulated-162",
+      "wixqa_simulated-167",
+      "wixqa_simulated-195"
+     ],
+     "lost": [
+      "wixqa_expertwritten-051",
+      "wixqa_expertwritten-081",
+      "wixqa_expertwritten-085",
+      "wixqa_expertwritten-118",
+      "wixqa_expertwritten-132",
+      "wixqa_expertwritten-135",
+      "wixqa_expertwritten-169",
+      "wixqa_expertwritten-176",
+      "wixqa_expertwritten-199",
+      "wixqa_simulated-022",
+      "wixqa_simulated-044",
+      "wixqa_simulated-081",
+      "wixqa_simulated-163",
+      "wixqa_simulated-176",
+      "wixqa_simulated-196"
+     ],
+     "sign_test_p": 0.7283324808813632,
+     "causes_of_wrong_answers": null,
+     "metrics": {
+      "all_gold_found": 0.86,
+      "all_latency_p50_s": 2.4059661015000415,
+      "all_cost_usd": 0.13151848,
+      "single_article_gold_found": 0.9056603773584906,
+      "single_article_latency_p50_s": 2.3873848270000053,
+      "single_article_cost_usd": 0.10394783,
+      "multi_article_gold_found": 0.6829268292682927,
+      "multi_article_latency_p50_s": 2.5022960909999483,
+      "multi_article_cost_usd": 0.02757065,
+      "latency_p50_s": 2.4059661015000415,
+      "cost_usd": 0.13151848,
+      "all_correct": 92.0,
+      "single_article_correct": 81.0,
+      "multi_article_correct": 11.0,
+      "no_answer": 24.0
+     }
+    },
+    {
+     "attempt": 3,
+     "option": "reasoning-low",
+     "parameter": "generation.reasoning_effort",
+     "causes": [],
+     "hypothesis": "Random draw.",
+     "verdict": "rejected",
+     "reasons": [
+      "90 correct, 102 needed"
+     ],
+     "run_id": "20261223T021904Z-argo-reasoning-low",
+     "judging_id": "20261223T022959Z-judge-argo-reasoning-low",
+     "correct": 90,
+     "single_article_correct": 82,
+     "multi_article_correct": 8,
+     "no_answer": 12,
+     "latency_p50_s": 2.5802994424999497,
+     "gold_found": 0.86,
+     "cost_usd": 0.47791648,
+     "gained": [
+      "wixqa_expertwritten-050",
+      "wixqa_expertwritten-084",
+      "wixqa_expertwritten-116",
+      "wixqa_expertwritten-175",
+      "wixqa_expertwritten-194",
+      "wixqa_simulated-007",
+      "wixqa_simulated-055",
+      "wixqa_simulated-058",
+      "wixqa_simulated-110",
+      "wixqa_simulated-125",
+      "wixqa_simulated-143",
+      "wixqa_simulated-156",
+      "wixqa_simulated-199",
+      "wixqa_simulated-200"
+     ],
+     "lost": [
+      "wixqa_expertwritten-051",
+      "wixqa_expertwritten-118",
+      "wixqa_expertwritten-123",
+      "wixqa_expertwritten-169",
+      "wixqa_expertwritten-187",
+      "wixqa_simulated-019",
+      "wixqa_simulated-041",
+      "wixqa_simulated-044",
+      "wixqa_simulated-081",
+      "wixqa_simulated-147",
+      "wixqa_simulated-153",
+      "wixqa_simulated-176",
+      "wixqa_simulated-180"
+     ],
+     "sign_test_p": 1.0,
+     "causes_of_wrong_answers": null,
+     "metrics": {
+      "all_gold_found": 0.86,
+      "all_latency_p50_s": 2.5802994424999497,
+      "all_cost_usd": 0.13235248,
+      "single_article_gold_found": 0.9056603773584906,
+      "single_article_latency_p50_s": 2.5607182349999675,
+      "single_article_cost_usd": 0.10461113,
+      "multi_article_gold_found": 0.6829268292682927,
+      "multi_article_latency_p50_s": 2.802701923999848,
+      "multi_article_cost_usd": 0.02774135,
+      "latency_p50_s": 2.5802994424999497,
+      "cost_usd": 0.13235248,
+      "all_correct": 90.0,
+      "single_article_correct": 82.0,
+      "multi_article_correct": 8.0,
+      "no_answer": 12.0
+     }
+    }
+   ],
+   "stop_reason": "iteration limit reached (3 of 3)",
+   "trace": {
+    "trace_id": "01a2a0df-3766-7547-a0b5-5b11c8a23206",
+    "url": "https://eu.smith.langchain.com/o/23c4f590-91d1-49c0-b93e-17c0752106b7/projects/p/8aacc9e1-53bf-489c-8fac-b0da27cfeec2/trace/01a2a0df-3766-7547-a0b5-5b11c8a23206/run/01a2a0df-3766-7547-a0b5-5b11c8a23206?start_time=2026-12-23T03%3A08%3A32.998958%2B00%3A00"
+   }
+  }
+ },
+ "repeat": null,
+ "winner": null,
+ "cost_cap_usd": 6.0,
+ "spent_before_usd": 0.0,
+ "spent_usd": 2.4382727000000006,
+ "launches": [
+  {
+   "label": "run:argo-prompt-complete",
+   "pull": 72,
+   "run_id": "20261223T015101Z-argo-prompt-complete",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51222145297"
+  },
+  {
+   "label": "run:judge-argo-prompt-complete",
+   "pull": 72,
+   "run_id": "20261223T015101Z-argo-prompt-complete",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51224090214",
+   "judging_id": "20261223T020247Z-judge-argo-prompt-complete"
+  },
+  {
+   "label": "run:argo-reasoning-low",
+   "pull": 72,
+   "run_id": "20261223T021904Z-argo-reasoning-low",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51226673610"
+  },
+  {
+   "label": "run:judge-argo-reasoning-low",
+   "pull": 72,
+   "run_id": "20261223T021904Z-argo-reasoning-low",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51228518251",
+   "judging_id": "20261223T022959Z-judge-argo-reasoning-low"
+  },
+  {
+   "label": "run:argo-prompt-all-parts",
+   "pull": 72,
+   "run_id": "20261223T024423Z-argo-prompt-all-parts",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51230758964"
+  },
+  {
+   "label": "run:judge-argo-prompt-all-parts",
+   "pull": 72,
+   "run_id": "20261223T024423Z-argo-prompt-all-parts",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51232700484",
+   "judging_id": "20261223T025609Z-judge-argo-prompt-all-parts"
+  },
+  {
+   "label": "run:argo-reranking-off",
+   "pull": 72,
+   "run_id": "20261223T030943Z-argo-reranking-off",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51234779472"
+  },
+  {
+   "label": "run:judge-argo-reranking-off",
+   "pull": 72,
+   "run_id": "20261223T030943Z-argo-reranking-off",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51235936170",
+   "judging_id": "20261223T031628Z-judge-argo-reranking-off"
+  },
+  {
+   "label": "run:argo-prompt-situation",
+   "pull": 72,
+   "run_id": "20261223T032921Z-argo-prompt-situation",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51237875165"
+  },
+  {
+   "label": "run:judge-argo-prompt-situation",
+   "pull": 72,
+   "run_id": "20261223T032921Z-argo-prompt-situation",
+   "url": "https://github.com/s-nahornyi-tech/WixQA-RAG/actions/runs/51239511110",
+   "judging_id": "20261223T033907Z-judge-argo-prompt-situation"
+  }
+ ],
+ "finished": true,
+ "outcome": "no candidate passed its first run; no repeat, no held-out run"
+}
